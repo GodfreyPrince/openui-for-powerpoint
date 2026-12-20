@@ -158,13 +158,13 @@ export function computeAnatomyPins(
     });
   }
 
-  // 3. Subtitle & Body
+  // 3. Subtitle & Body (prefer true subtitle/body over kicker badge)
   const bodyShape =
-    slide.shapes.find(
-      (s) =>
-        s.kind === "textbox" &&
-        (s.id.includes("subtitle") || s.id.includes("callout-text") || s.id.includes("kicker")),
-    ) ?? headingShape;
+    slide.shapes.find((s) => s.kind === "textbox" && s.id.includes("subtitle")) ??
+    slide.shapes.find((s) => s.kind === "textbox" && s.id.includes("callout-text")) ??
+    slide.shapes.find((s) => s.kind === "textbox" && s.id.includes("card-body")) ??
+    slide.shapes.find((s) => s.kind === "textbox" && s.id.includes("kicker")) ??
+    headingShape;
   if (bodyShape) {
     rawPins.push({
       elementId: "subtitle",
