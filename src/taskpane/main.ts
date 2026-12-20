@@ -8,7 +8,7 @@ import type {
   ReasoningEffort,
 } from "../bridge/cliRunner.ts";
 import type { BridgeEvent, StylePatchPayload } from "../bridge/mcpHandler.ts";
-import { buildVersionGallery } from "../layout/versionGallery.ts";
+import { buildVersionGallery, composeApprovedDeck, type VersionGalleryPlan } from "../layout/versionGallery.ts";
 import { StreamingDeckRenderer } from "../renderer/deckRenderer.ts";
 import {
   MockPowerPointDriver,
@@ -267,6 +267,8 @@ let mascotResetTimer: ReturnType<typeof setTimeout> | null = null;
 let lastAutoQaPromptId = "";
 let lastRenderedPromptId = "";
 let lastRenderedTargetMode: "replace" | "append" | "selected" = "replace";
+let pendingMcpQuestionId: string | null = null;
+let lastVersionGallery: VersionGalleryPlan | null = null;
 
 const TYP_IDS = Object.keys(TYPOGRAPHY_PAIRINGS) as TypographyId[];
 const ERA_IDS = Object.keys(STYLE_ERAS) as StyleEraId[];
@@ -1203,8 +1205,52 @@ async function refreshIcons(): Promise<void> {
   }
 }
 
+async function reportClientStatus(lastAction?: string): Promise<void> {
+  if (!bridgeAvailable) return;
+  try {
+    const slides = renderer.currentLayout.slides;
+    const shapeCount = slides.reduce((sum, s) => sum + s.shapes.length, 0);
+    await fetch("/api/client-status", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        powerPointConnected: isOfficeHost,
+        slideCount: slides.length,
+        shapeCount,
+        errors: [],
+        lastAction,
+      }),
+    });
+  } catch {
+    // non-fatal status heartbeat
+  }
+}
+
+async function submitMcpQuestionAnswer(answer: string): Promise<void> {
+  const qid = pendingMcpQuestionId;
+  pendingMcpQuestionId = null;
+  clarifyCard.hidden = true;
+  if (!qid) return;
+  try {
+    await fetch("/api/question-answer", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ questionId: qid, answer }),
+    });
+    setStatus("Sent answer back to your agent.");
+  } catch (err) {
+    setStatus(`Could not send answer: ${err instanceof Error ? err.message : String(err)}`);
+  }
+}
+
 // === SSE BRIDGE CONNECTION ===
 function handleBridgeEvent(msg: BridgeEvent): void {
+  if (msg.type === "agent_connected") {
+    statusDot.classList.add("connected");
+    connectionText.textContent = "Agent Ready";
+    return;
+  }
+
   if (msg.type === "cli_progress") {
     progressPanel.hidden = false;
     const secs = Math.max(0, Math.floor((msg.elapsedMs ?? 0) / 1000));
@@ -1249,17 +1295,157 @@ function handleBridgeEvent(msg: BridgeEvent): void {
     return;
   }
 
-  if (msg.type === "stream_live" && msg.openui) {
+  if ((msg.type === "stream_live" || msg.type === "render" || msg.type === "stream") && msg.openui) {
     lastGeneratedSource = msg.openui;
     rawSource.value = msg.openui;
     const targetMode = msg.targetMode ?? "replace";
     void renderOpenUiSource(msg.openui, targetMode, msg.complete ?? true, msg.promptId).then(() => {
       renderSlideThumbStrip(msg.openui!);
+      void reportClientStatus(msg.type);
       if (msg.complete && msg.toolName !== "auto_qa_repair" && msg.promptId !== lastAutoQaPromptId) {
         lastAutoQaPromptId = msg.promptId ?? `qa-${Date.now()}`;
         void runAutomaticQaPass(msg.openui!);
       }
     });
+    return;
+  }
+
+  if (msg.type === "clear") {
+    void driver.clearOpenUIShapes().then(() => {
+      previewSection.hidden = true;
+      feedbackSection.hidden = true;
+      lastGeneratedSource = "";
+      hoppedStyles = [];
+      renderSectionHopper();
+      void reportClientStatus("clear");
+      setStatus("Cleared slides.");
+    });
+    return;
+  }
+
+  if (msg.type === "request_snapshot" && msg.requestId) {
+    const reqId = msg.requestId;
+    void (async () => {
+      const snapshot = driver.readPresentation
+        ? await driver.readPresentation({
+            includeOoxmlForSelected: msg.includeOoxmlForSelected,
+            includeImages: msg.includeImages,
+            maxSlides: msg.maxSlides ?? 12,
+            slideIndices: msg.slideIndices,
+          })
+        : {
+            slideCount: 0,
+            selectedSlideIndices: [],
+            selectedShapeIds: [],
+            slides: [],
+          };
+      await fetch("/api/snapshot", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ requestId: reqId, snapshot }),
+      });
+    })().catch(() => {});
+    return;
+  }
+
+  if (msg.type === "apply_edits" && Array.isArray(msg.ops)) {
+    const idx = msg.slideIndex ?? 0;
+    if (driver.applySlideEdits) {
+      void driver.applySlideEdits(idx, msg.ops).then((r) => {
+        setStatus(`Applied ${r.applied} edit(s) on Slide ${idx + 1}.`);
+        void reportClientStatus("apply_edits");
+      });
+    }
+    return;
+  }
+
+  if (msg.type === "agent_question" && msg.questionId && msg.question) {
+    pendingMcpQuestionId = msg.questionId;
+    clarifyCard.hidden = false;
+    clarifyStepLabel.textContent = msg.stepLabel || "Question from Agent";
+    clarifyQuestion.textContent = msg.question;
+    clarifyOptions.innerHTML = "";
+    for (const optText of msg.options ?? []) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "clarify-option-btn";
+      btn.textContent = optText;
+      btn.addEventListener("click", () => void submitMcpQuestionAnswer(optText));
+      clarifyOptions.appendChild(btn);
+    }
+    switchWindow("generate");
+    return;
+  }
+
+  if (msg.type === "render_versions") {
+    const gallery = buildVersionGallery({
+      openui: msg.openui,
+      styleIds: msg.styleIds,
+      variants: msg.versions,
+    });
+    lastVersionGallery = gallery;
+    hoppedStyles = gallery.versions.map((ver) => ({
+      id: ver.styleId,
+      name: ver.styleName.replace(/\s*\(.*?\)\s*/g, ""),
+      startSlide: ver.startSlideIndex,
+      count: ver.slideCount,
+    }));
+    activeHopIdx = 0;
+    renderSectionHopper();
+    void renderer
+      .renderPreparedLayout(
+        { width: 960, height: 540, slides: gallery.combinedSlides },
+        msg.openui || "",
+        { trimAfter: true, autoSelect: false, clearAllExisting: true },
+      )
+      .then(async () => {
+        try {
+          await fetch("/api/sections", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              sections: hoppedStyles.map((e) => ({
+                name: e.name,
+                startSlide1Based: e.startSlide + 1,
+              })),
+            }),
+          });
+        } catch {
+          // non-Windows fallback
+        }
+        void reportClientStatus("render_versions");
+        setStatus(`Rendered ${hoppedStyles.length} style sections (${gallery.combinedSlides.length} slides).`);
+      });
+    return;
+  }
+
+  if (msg.type === "approve_version") {
+    if (msg.openui) {
+      lastGeneratedSource = msg.openui;
+      rawSource.value = msg.openui;
+      hoppedStyles = [];
+      renderSectionHopper();
+      void renderOpenUiSource(msg.openui, "replace", true, msg.promptId, true).then(() => {
+        renderSlideThumbStrip(msg.openui!);
+        void reportClientStatus("approve_version");
+      });
+    } else if (lastVersionGallery) {
+      const approved = composeApprovedDeck(lastVersionGallery, {
+        versionId: msg.versionId,
+        slideSelections: msg.slideSelections,
+      });
+      hoppedStyles = [];
+      renderSectionHopper();
+      void renderer
+        .renderPreparedLayout(approved, lastGeneratedSource, {
+          trimAfter: true,
+          autoSelect: false,
+          clearAllExisting: true,
+        })
+        .then(() => {
+          void reportClientStatus("approve_version");
+        });
+    }
     return;
   }
 
@@ -1276,24 +1462,34 @@ function handleBridgeEvent(msg: BridgeEvent): void {
   }
 }
 
+function hydrateBridgeInfo(): void {
+  void fetch("/api/status")
+    .then((r) => (r.ok ? r.json() : null))
+    .then((s: { mcpPort?: number; skillPath?: string; agentConnected?: boolean } | null) => {
+      if (!s) return;
+      bridgeAvailable = true;
+      statusDot.classList.add("connected");
+      connectionText.textContent = s.agentConnected ? "Agent Ready" : "Connected";
+      if (typeof s.mcpPort === "number") {
+        activeMcpPort = s.mcpPort;
+        mcpPortInput.value = String(activeMcpPort);
+      }
+      if (s.skillPath) skillPathText = s.skillPath;
+      updateMcpSnippets();
+      void reportClientStatus("connect");
+      void fetchEnginesAndModels(false);
+    })
+    .catch(() => {});
+}
+
 function connectBridgeSse(): void {
-  const es = new EventSource("/events");
+  hydrateBridgeInfo();
+  const es = new EventSource("/api/events");
   es.onopen = () => {
     bridgeAvailable = true;
     statusDot.classList.add("connected");
     connectionText.textContent = "Connected";
-    void fetch("/api/status")
-      .then((r) => r.json())
-      .then((s: { mcpPort?: number; skillPath?: string }) => {
-        if (typeof s.mcpPort === "number") {
-          activeMcpPort = s.mcpPort;
-          mcpPortInput.value = String(activeMcpPort);
-        }
-        if (s.skillPath) skillPathText = s.skillPath;
-        updateMcpSnippets();
-      })
-      .catch(() => {});
-    void fetchEnginesAndModels(false);
+    hydrateBridgeInfo();
   };
   es.onmessage = (evt) => {
     try {
@@ -1568,8 +1764,12 @@ function bindEvents(): void {
   clarifyCustomSend.addEventListener("click", () => {
     const txt = clarifyCustomInput.value.trim();
     if (!txt) return;
-    clarifyHistory.push({ role: "user", text: txt });
     clarifyCustomInput.value = "";
+    if (pendingMcpQuestionId) {
+      void submitMcpQuestionAnswer(txt);
+      return;
+    }
+    clarifyHistory.push({ role: "user", text: txt });
     void runClarifyTurn();
   });
   clarifySkipBtn.addEventListener("click", () => {

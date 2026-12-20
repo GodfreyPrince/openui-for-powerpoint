@@ -1692,7 +1692,7 @@ async function handleRequest(
     return;
   }
 
-  if (urlPath === "/api/events" && req.method === "GET") {
+  if ((urlPath === "/api/events" || urlPath === "/events") && req.method === "GET") {
     res.writeHead(200, {
       ...CORS_HEADERS,
       "Content-Type": "text/event-stream",

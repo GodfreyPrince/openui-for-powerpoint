@@ -256,9 +256,14 @@ export function inspectWindowsPowerPointVisuals(options?: {
 
   const encoded = Buffer.from(psScript, "utf16le").toString("base64");
 
+  const winPowerShell =
+    process.platform === "win32"
+      ? "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"
+      : "powershell.exe";
+
   return new Promise((resolve) => {
     execFile(
-      "powershell.exe",
+      winPowerShell,
       ["-NoProfile", "-NonInteractive", "-EncodedCommand", encoded],
       { timeout: 25_000, maxBuffer: 12 * 1024 * 1024 },
       (err, stdout, stderr) => {
