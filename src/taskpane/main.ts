@@ -686,6 +686,7 @@ async function pushPreviewSlidesToPowerPoint(cfg = currentStyleConfig()): Promis
     return;
   }
   try {
+    previewAllAbort = true;
     hoppedStyles = [];
     renderSectionHopper();
     renderer.setStyle(cfg);
@@ -734,6 +735,7 @@ async function previewAllStylesInPowerPoint(): Promise<void> {
     return;
   }
 
+  const sectionEntries: Array<{ id: string; name: string; startSlide: number; count: number }> = [];
   try {
     await renderer.reset(false);
     for (let vi = 0; vi < gallery.versions.length; vi++) {
@@ -754,24 +756,26 @@ async function previewAllStylesInPowerPoint(): Promise<void> {
           clearAllExisting: true,
         },
       );
-      hoppedStyles.push({
+      if (previewAllAbort) break;
+      sectionEntries.push({
         id: ver.styleId,
         name: cleanName,
         startSlide: ver.startSlideIndex,
         count: ver.slideCount,
       });
+      hoppedStyles = [...sectionEntries];
       renderSectionHopper();
     }
 
-    const totalRendered = hoppedStyles.reduce((sum, e) => sum + e.count, 0);
-    if (totalRendered > 0) {
+    const totalRendered = sectionEntries.reduce((sum, e) => sum + e.count, 0);
+    if (!previewAllAbort && totalRendered > 0) {
       await driver.trimSlidesTo?.(totalRendered);
       try {
         await fetch("/api/sections", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            sections: hoppedStyles.map((e) => ({
+            sections: sectionEntries.map((e) => ({
               name: e.name,
               startSlide1Based: e.startSlide + 1,
             })),
@@ -781,12 +785,13 @@ async function previewAllStylesInPowerPoint(): Promise<void> {
         // Native PowerPoint sections are Windows COM-only; hopper pills work everywhere.
       }
       await driver.selectSlide?.(0);
-      previewedStyleId = hoppedStyles[0].id;
+      hoppedStyles = [...sectionEntries];
+      previewedStyleId = sectionEntries[0].id;
       activeHopIdx = 0;
       renderSectionHopper();
       refreshPreviewAll();
       setStatus(
-        `Rendered ${hoppedStyles.length} style sections (${totalRendered} slides) in PowerPoint — use the hopper arrows or PowerPoint sections to jump.`,
+        `Rendered ${sectionEntries.length} style sections (${totalRendered} slides) in PowerPoint — use the hopper arrows or PowerPoint sections to jump.`,
       );
     }
   } catch (err) {
@@ -1296,6 +1301,7 @@ function handleBridgeEvent(msg: BridgeEvent): void {
   }
 
   if ((msg.type === "stream_live" || msg.type === "render" || msg.type === "stream") && msg.openui) {
+    previewAllAbort = true;
     lastGeneratedSource = msg.openui;
     rawSource.value = msg.openui;
     const targetMode = msg.targetMode ?? "replace";
@@ -1378,6 +1384,7 @@ function handleBridgeEvent(msg: BridgeEvent): void {
   }
 
   if (msg.type === "render_versions") {
+    previewAllAbort = true;
     const gallery = buildVersionGallery({
       openui: msg.openui,
       styleIds: msg.styleIds,
