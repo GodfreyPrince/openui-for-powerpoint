@@ -285,6 +285,15 @@ const MCP_TOOLS = [
           description:
             "Also export selected slide via OOXML ZIP to read native charts, SmartArt labels, and speaker notes (default true).",
         },
+        maxSlides: {
+          type: "number",
+          description: "Maximum number of slides to read (default 12, max 30).",
+        },
+        slideIndices: {
+          type: "array",
+          items: { type: "number" },
+          description: "Optional zero-based slide indices to inspect.",
+        },
         timeoutSeconds: {
           type: "number",
           description: "How long to wait for PowerPoint response in seconds (default 15).",
@@ -1049,10 +1058,17 @@ export class BridgeController {
           typeof args.timeoutSeconds === "number" ? args.timeoutSeconds : 15;
 
         const snapPromise = this.waitForSnapshot(requestId, timeoutSeconds * 1000);
+        const maxSlides =
+          typeof args.maxSlides === "number" ? Math.max(1, Math.min(30, Math.round(args.maxSlides))) : undefined;
+        const slideIndices = Array.isArray(args.slideIndices)
+          ? args.slideIndices.map((n) => Number(n)).filter((n) => Number.isFinite(n))
+          : undefined;
         this.broadcast({
           type: "request_snapshot",
           requestId,
           includeOoxmlForSelected,
+          maxSlides,
+          slideIndices,
           toolName: "read_presentation",
           timestamp: Date.now(),
         });
@@ -1534,6 +1550,7 @@ export class BridgeController {
             text: JSON.stringify(
               {
                 ok: qa.ok,
+                source: qa.source,
                 slideCount: qa.slideCount,
                 totalIssues: qa.totalIssues,
                 summary: qa.summary,

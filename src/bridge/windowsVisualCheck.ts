@@ -27,6 +27,7 @@ export interface SlideVisualAudit {
 
 export interface VisualCheckResult {
   ok: boolean;
+  source?: string;
   slideCount: number;
   totalIssues: number;
   slides: SlideVisualAudit[];
@@ -149,6 +150,7 @@ export function auditPresentationSnapshot(
 
   return {
     ok: true,
+    source: sourceLabel,
     slideCount: snapshot.slideCount ?? slides.length,
     totalIssues,
     slides,
@@ -344,6 +346,7 @@ export function inspectWindowsPowerPointVisuals(options?: {
 
           resolve({
             ok: true,
+            source: "Windows PowerPoint COM",
             slideCount: parsed.slideCount ?? slides.length,
             totalIssues,
             slides,

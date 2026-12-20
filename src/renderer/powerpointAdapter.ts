@@ -1034,9 +1034,93 @@ export class OfficePowerPointDriver implements PowerPointDriver {
         );
         await context.sync();
 
-        const shapeSnaps: ShapeSnapshot[] = [];
-        for (const sh of slide.shapes.items) {
-          shapeSnaps.push(await this.snapshotShape(context, sh));
+        // Batched shape inspection: 2-3 syncs per slide instead of 2 syncs per shape!
+        const items = slide.shapes.items;
+        const shapeSnaps: ShapeSnapshot[] = new Array(items.length);
+        const textChecks: Array<{ idx: number; tf: PowerPoint.TextFrame }> = [];
+        const tableChecks: Array<{ idx: number; tbl: PowerPoint.Table }> = [];
+        const groupChecks: Array<{ idx: number; sh: PowerPoint.Shape }> = [];
+
+        for (let sIdx = 0; sIdx < items.length; sIdx++) {
+          const sh = items[sIdx];
+          const typeStr = String(sh.type ?? "Unknown");
+          shapeSnaps[sIdx] = {
+            id: sh.id,
+            name: sh.name ?? "",
+            type: typeStr,
+            left: Math.round(sh.left),
+            top: Math.round(sh.top),
+            width: Math.round(sh.width),
+            height: Math.round(sh.height),
+            isOpenUI: Boolean(sh.name && sh.name.startsWith(OPENUI_PREFIX)),
+          };
+          if (typeStr === "Table") {
+            try {
+              const tbl = sh.getTable();
+              tbl.load("values");
+              tableChecks.push({ idx: sIdx, tbl });
+            } catch {
+              // Table API optional on pre-1.8 hosts
+            }
+          } else if (typeStr === "Group") {
+            groupChecks.push({ idx: sIdx, sh });
+          } else if (typeStr !== "Line" && typeStr !== "Image" && typeStr !== "Unsupported") {
+            try {
+              const tf = sh.textFrame;
+              tf.load("hasText");
+              textChecks.push({ idx: sIdx, tf });
+            } catch {
+              // Shape does not expose TextFrame
+            }
+          }
+        }
+
+        if (textChecks.length > 0 || tableChecks.length > 0) {
+          try {
+            await context.sync();
+          } catch {
+            // Fall back to serial per-shape reads if a single shape threw on load
+            for (let sIdx = 0; sIdx < items.length; sIdx++) {
+              shapeSnaps[sIdx] = await this.snapshotShape(context, items[sIdx]);
+            }
+            textChecks.length = 0;
+            tableChecks.length = 0;
+          }
+        }
+
+        for (const tc of tableChecks) {
+          try {
+            shapeSnaps[tc.idx].tableValues = tc.tbl.values;
+          } catch {
+            // ignore
+          }
+        }
+
+        const textRangesToLoad: Array<{ idx: number; tr: PowerPoint.TextRange }> = [];
+        for (const tc of textChecks) {
+          try {
+            if (tc.tf.hasText) {
+              const tr = tc.tf.textRange;
+              tr.load("text");
+              textRangesToLoad.push({ idx: tc.idx, tr });
+            }
+          } catch {
+            // ignore
+          }
+        }
+        if (textRangesToLoad.length > 0) {
+          try {
+            await context.sync();
+            for (const item of textRangesToLoad) {
+              shapeSnaps[item.idx].text = item.tr.text;
+            }
+          } catch {
+            // ignore partial read failure
+          }
+        }
+
+        for (const gc of groupChecks) {
+          shapeSnaps[gc.idx] = await this.snapshotShape(context, gc.sh);
         }
 
         const slideSnap: SlideSnapshot = {

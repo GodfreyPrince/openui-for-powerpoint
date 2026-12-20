@@ -928,7 +928,7 @@ function buildApiBodyFields() {
 async function readPresentationSafe(): Promise<PresentationSnapshot | undefined> {
   if (!isOfficeHost || !driver.readPresentation) return undefined;
   try {
-    return await driver.readPresentation({ includeImages: false, maxSlides: 12 });
+    return await renderer.readPresentation({ includeImages: false, maxSlides: 12 });
   } catch {
     return undefined;
   }
@@ -1331,19 +1331,12 @@ function handleBridgeEvent(msg: BridgeEvent): void {
   if (msg.type === "request_snapshot" && msg.requestId) {
     const reqId = msg.requestId;
     void (async () => {
-      const snapshot = driver.readPresentation
-        ? await driver.readPresentation({
-            includeOoxmlForSelected: msg.includeOoxmlForSelected,
-            includeImages: msg.includeImages,
-            maxSlides: msg.maxSlides ?? 12,
-            slideIndices: msg.slideIndices,
-          })
-        : {
-            slideCount: 0,
-            selectedSlideIndices: [],
-            selectedShapeIds: [],
-            slides: [],
-          };
+      const snapshot = await renderer.readPresentation({
+        includeOoxmlForSelected: msg.includeOoxmlForSelected,
+        includeImages: msg.includeImages,
+        maxSlides: msg.maxSlides ?? 12,
+        slideIndices: msg.slideIndices,
+      });
       await fetch("/api/snapshot", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -1355,12 +1348,10 @@ function handleBridgeEvent(msg: BridgeEvent): void {
 
   if (msg.type === "apply_edits" && Array.isArray(msg.ops)) {
     const idx = msg.slideIndex ?? 0;
-    if (driver.applySlideEdits) {
-      void driver.applySlideEdits(idx, msg.ops).then((r) => {
-        setStatus(`Applied ${r.applied} edit(s) on Slide ${idx + 1}.`);
-        void reportClientStatus("apply_edits");
-      });
-    }
+    void renderer.applySlideEdits(idx, msg.ops).then((r) => {
+      setStatus(`Applied ${r.applied} edit(s) on Slide ${idx + 1}.`);
+      void reportClientStatus("apply_edits");
+    });
     return;
   }
 
