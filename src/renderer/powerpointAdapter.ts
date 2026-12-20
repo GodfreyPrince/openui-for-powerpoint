@@ -7,6 +7,7 @@ import {
   type TableShapeSpec,
   type TextBoxShapeSpec,
 } from "../layout/slideLayout.ts";
+import { buildSingleSlidePptxBase64 } from "./pptxSlideBuilder.ts";
 
 export interface SlideRenderOptions {
   autoSelect?: boolean;
@@ -635,9 +636,70 @@ function applyTableSpec(slide: PowerPoint.Slide, spec: TableShapeSpec): void {
   }
 }
 
+const BACK_LAYER_NAME_RE =
+  /^openui:.*(title-emphasis|-rough|-sketch|sketch-badge|step-sketch)/i;
+const CHROME_BACK_NAME_RE =
+  /^openui:.*(brutal-ember|brutal-bottom-ember|gum-pink|riso-cobalt|riso-pink|riso-yellow|bauhaus-cobalt|bauhaus-ochre|bauhaus-inkband)/i;
+const DECOR_LAYER_NAME_RE = /^openui:.*decor-layer$/i;
+const FRONT_ICON_NAME_RE = /^openui:.*(?:-icon(?:-\d+)?|-anatomy-pin-[a-z0-9-]+)$/i;
+
+async function enforceSlideZOrder(slideId: string): Promise<void> {
+  try {
+    await PowerPoint.run(async (context) => {
+      const slides = context.presentation.slides;
+      slides.load("items/id");
+      await context.sync();
+      const target = slides.items.find((s) => s.id === slideId);
+      if (!target) return;
+      target.shapes.load("items/id,items/name");
+      await context.sync();
+
+      const items = target.shapes.items;
+      const backSvgs = items.filter((sh) => sh.name && BACK_LAYER_NAME_RE.test(sh.name));
+      const chromeBacks = items.filter((sh) => sh.name && CHROME_BACK_NAME_RE.test(sh.name));
+      const decorLayers = items.filter((sh) => sh.name && DECOR_LAYER_NAME_RE.test(sh.name));
+      const frontIcons = items.filter((sh) => sh.name && FRONT_ICON_NAME_RE.test(sh.name));
+
+      // Send back layers strictly in descending visual priority so decor-layer ends at z-index 0
+      for (const sh of backSvgs) {
+        try {
+          sh.setZOrder("SendToBack");
+        } catch {
+          // Optional on older hosts (< PowerPointApi 1.8)
+        }
+      }
+      for (const sh of chromeBacks) {
+        try {
+          sh.setZOrder("SendToBack");
+        } catch {
+          // Optional
+        }
+      }
+      for (const sh of decorLayers) {
+        try {
+          sh.setZOrder("SendToBack");
+        } catch {
+          // Optional
+        }
+      }
+      for (const sh of frontIcons) {
+        try {
+          sh.setZOrder("BringToFront");
+        } catch {
+          // Optional
+        }
+      }
+      await context.sync();
+    });
+  } catch {
+    // Graceful skip if PowerPointApi 1.8 setZOrder is unavailable
+  }
+}
+
 async function insertSvgSpecsAtSlide(
   slideId: string,
   specs: SvgShapeSpec[],
+  layer: "back" | "front" = "back",
 ): Promise<void> {
   if (
     specs.length === 0 ||
@@ -695,6 +757,13 @@ async function insertSvgSpecsAtSlide(
     added.forEach((sh, idx) => {
       const spec = specs[idx];
       sh.name = `${OPENUI_PREFIX}${spec ? spec.id : `svg-${idx}`}`;
+      if (layer === "back") {
+        try {
+          sh.setZOrder("SendToBack");
+        } catch {
+          // Optional on older hosts
+        }
+      }
     });
     await context.sync();
   });
@@ -791,6 +860,109 @@ export class OfficePowerPointDriver implements PowerPointDriver {
     });
   }
 
+  private async insertSingleSlideOoxml(
+    slideIndex: number,
+    b64: string,
+    options?: SlideRenderOptions,
+  ): Promise<boolean> {
+    let didInsert = false;
+    await PowerPoint.run(async (context) => {
+      const pres = context.presentation as PowerPoint.Presentation & {
+        insertSlidesFromBase64?: (
+          base64File: string,
+          opts?: {
+            formatting?: "KeepSourceFormatting" | "UseDestinationTheme";
+            targetSlideId?: string;
+          },
+        ) => void;
+      };
+      if (typeof pres.insertSlidesFromBase64 !== "function") {
+        return;
+      }
+
+      const slides = context.presentation.slides;
+      slides.load("items/id");
+      await context.sync();
+
+      if (slides.items.length < slideIndex) {
+        if (this.blankLayoutCache === undefined) {
+          const found = await findBlankLayout(context);
+          this.blankLayoutCache = found
+            ? { slideMasterId: found.slideMasterId, layoutId: found.layoutId }
+            : null;
+        }
+        while (slides.items.length < slideIndex) {
+          if (this.blankLayoutCache) {
+            slides.add(this.blankLayoutCache);
+          } else {
+            slides.add();
+          }
+          await context.sync();
+          slides.load("items/id");
+          await context.sync();
+        }
+      }
+
+      const beforeIds = new Set(slides.items.map((s) => s.id));
+      const oldSlide = slideIndex < slides.items.length ? slides.items[slideIndex] : undefined;
+      let oldSlideWasSelected = false;
+      if (oldSlide && options?.autoSelect !== true) {
+        try {
+          const sel = context.presentation.getSelectedSlides();
+          sel.load("items/id");
+          await context.sync();
+          oldSlideWasSelected = sel.items.some((s) => s.id === oldSlide.id);
+        } catch {
+          // Optional on older hosts
+        }
+      }
+
+      const insertOpts: {
+        formatting: "KeepSourceFormatting";
+        targetSlideId?: string;
+      } = { formatting: "KeepSourceFormatting" };
+      if (slideIndex > 0 && slides.items[slideIndex - 1]) {
+        insertOpts.targetSlideId = slides.items[slideIndex - 1].id;
+      }
+
+      pres.insertSlidesFromBase64(b64, insertOpts);
+      await context.sync();
+
+      slides.load("items/id");
+      await context.sync();
+      const newSlide = slides.items.find((s) => !beforeIds.has(s.id));
+      if (!newSlide) {
+        return;
+      }
+
+      if (options?.tags) {
+        try {
+          for (const [k, v] of Object.entries(options.tags)) {
+            newSlide.tags.add(k, v);
+          }
+        } catch {
+          // Tags API optional
+        }
+      }
+
+      if (oldSlide) {
+        oldSlide.delete();
+      }
+
+      if (options?.autoSelect === true || oldSlideWasSelected) {
+        try {
+          context.presentation.setSelectedSlides([newSlide.id]);
+        } catch {
+          // Optional
+        }
+      }
+
+      await context.sync();
+      didInsert = true;
+    });
+    return didInsert;
+  }
+
   async renderSlideShapes(
     slideIndex: number,
     shapes: ShapeSpec[],
@@ -799,6 +971,22 @@ export class OfficePowerPointDriver implements PowerPointDriver {
     options?: SlideRenderOptions,
   ): Promise<void> {
     if (!this.isHostAvailable) return;
+
+    // Fast-path: valid single-slide OOXML (.pptx) via insertSlidesFromBase64
+    // Guarantees exact <p:spTree> z-order (decor-layer at z=0) & zero focus jumping!
+    if (options?.clearAllExisting !== false) {
+      try {
+        const b64 = buildSingleSlidePptxBase64(
+          shapes,
+          backgroundColor ?? THEME.canvasLight,
+          speakerNotes,
+        );
+        const inserted = await this.insertSingleSlideOoxml(slideIndex, b64, options);
+        if (inserted) return;
+      } catch {
+        // Older host lacking insertSlidesFromBase64 or rejecting OOXML — fall back below
+      }
+    }
 
     const backSvgs = shapes.filter(
       (s): s is SvgShapeSpec => s.kind === "svg" && s.layer !== "front",
@@ -963,7 +1151,7 @@ export class OfficePowerPointDriver implements PowerPointDriver {
 
     if (canInsertSvg && targetSlideId) {
       if (backSvgs.length > 0) {
-        await insertSvgSpecsAtSlide(targetSlideId, backSvgs);
+        await insertSvgSpecsAtSlide(targetSlideId, backSvgs, "back");
         await PowerPoint.run(async (context) => {
           const slides = context.presentation.slides;
           slides.load("items/id");
@@ -990,8 +1178,9 @@ export class OfficePowerPointDriver implements PowerPointDriver {
         });
       }
       if (frontSvgs.length > 0) {
-        await insertSvgSpecsAtSlide(targetSlideId, frontSvgs);
+        await insertSvgSpecsAtSlide(targetSlideId, frontSvgs, "front");
       }
+      await enforceSlideZOrder(targetSlideId);
       const restoreIds =
         options?.autoSelect === true
           ? [targetSlideId]

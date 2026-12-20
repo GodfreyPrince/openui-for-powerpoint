@@ -1,6 +1,6 @@
 import { isElementNode, type ElementNode } from "@openuidev/lang-core";
-import { buildIconSvg } from "../library/iconResolver.ts";
-import { buildRoughCardSvg, buildSlideDecorSvg } from "../renderer/designDecor.ts";
+import { buildIconSvg, resolveIconPackForStyle } from "../library/iconResolver.ts";
+import { buildRoughCardSvg, buildRoughCircleBadgeSvg, buildSlideDecorSvg } from "../renderer/designDecor.ts";
 import { buildStandaloneRoughEmphasisSvg } from "../renderer/sketchSvg.ts";
 import {
   resolveEra,
@@ -1464,13 +1464,15 @@ function estimateNodeHeight(node: ElementNode, width: number, ctx: SlideRenderCt
       const title = asString(p.title);
       const body = asString(p.body);
       const children = asElementArray(p.children);
-      let h = 24;
+      const isWin95 = ctx.style.eraId === "classic-win";
+      const hasMedallion = width >= 150 && (title.length > 0 || body.length > 0);
+      let h = (isWin95 ? 40 : 24) + (hasMedallion ? 44 : 0);
       if (title) h += estimateTextHeight(title, width - 28, 15, 4) + 4;
       if (body) h += estimateTextHeight(body, width - 28, 13.5, 4) + 4;
       for (const child of children) {
         h += estimateNodeHeight(child, width - 28, { ...ctx, isTopHeader: false, isCoverSlide: false }) + 8;
       }
-      return Math.max(82, h);
+      return Math.max(hasMedallion ? 128 : 82, h);
     }
     case "Table": {
       const headers = asStringArray(p.headers);
@@ -1501,7 +1503,7 @@ function estimateNodeHeight(node: ElementNode, width: number, ctx: SlideRenderCt
       return total;
     }
     case "Steps":
-      return 92;
+      return 108;
     case "Image":
       return asString(p.caption) ? 166 : 142;
     case "Button":
@@ -1679,6 +1681,7 @@ function renderNode(
   const monoFont = ctx.style.typography.monoFont;
   const boldHeadings = ctx.style.typography.boldHeadings !== false;
   const sharp = usesSharpGeometry(ctx);
+  const stylePack = resolveIconPackForStyle(ctx.style);
   const comp = ctx.style.composition;
 
   switch (node.typeName) {
@@ -2073,12 +2076,30 @@ function renderNode(
           borderColor: "#1D1B4B",
           borderWeight: 1.5,
         });
+        const risoIcon = buildIconSvg(asString(p.icon) || undefined, "#1D1B4B", 20, {
+          fallbackText: label,
+          kind: "metric",
+          trend: trend === "up" || trend === "down" ? trend : "neutral",
+          stylePack,
+        });
+        if (risoIcon && fgW >= 120) {
+          builder.addShape({
+            kind: "svg",
+            id: builder.nextId("metric-icon"),
+            left: left + fgW - 30,
+            top: top + 10,
+            width: 18,
+            height: 18,
+            svg: risoIcon,
+            layer: "front",
+          });
+        }
         builder.addShape({
           kind: "textbox",
           id: builder.nextId("metric-label"),
           left: left + 12,
           top: top + 11,
-          width: fgW - 24,
+          width: fgW - (risoIcon && fgW >= 120 ? 48 : 24),
           height: 18,
           text: label.toUpperCase(),
           fontSize: 9.5,
@@ -2153,11 +2174,12 @@ function renderNode(
           borderColor: isGum ? "#000000" : "#140D0A",
           borderWeight: 2,
         });
-        const iconSvg = buildIconSvg(asString(p.icon) || undefined, "#140D0A", 20, {
+        const iconSvg = buildIconSvg(asString(p.icon) || undefined, "#140D0A", 22, {
           fallbackText: label,
           kind: "metric",
           trend: trend === "up" || trend === "down" ? trend : "neutral",
           strokeScale: 1.15,
+          stylePack,
         });
         if (iconSvg && fgW >= 120) {
           builder.addShape({
@@ -2274,10 +2296,11 @@ function renderNode(
           ctx.dark ? pal.inkOnDark : pal.ink,
           3.2,
         );
-        const mIcon = buildIconSvg(asString(p.icon) || undefined, mIconCol, 18, {
+        const mIcon = buildIconSvg(asString(p.icon) || undefined, mIconCol, 20, {
           fallbackText: label,
           kind: "metric",
           trend: trend === "up" || trend === "down" ? trend : "neutral",
+          stylePack,
         });
         if (mIcon && width >= 120) {
           builder.addShape({
@@ -2384,10 +2407,11 @@ function renderNode(
         ctx.dark ? pal.inkOnDark : pal.ink,
         3.2,
       );
-      const openIcon = buildIconSvg(asString(p.icon) || undefined, openIconCol, 18, {
+      const openIcon = buildIconSvg(asString(p.icon) || undefined, openIconCol, 20, {
         fallbackText: label,
         kind: "metric",
         trend: trend === "up" || trend === "down" ? trend : "neutral",
+        stylePack,
       });
       if (openIcon && width >= 120) {
         builder.addShape({
@@ -2515,29 +2539,48 @@ function renderNode(
           borderColor: "#1D1B4B",
           borderWeight: 1.5,
         });
+        const risoCalloutIcon = buildIconSvg(asString(p.icon) || undefined, "#1D1B4B", 20, {
+          fallbackText: `${title} ${text}`,
+          kind: "callout",
+          tone: tone === "success" || tone === "warning" ? tone : "info",
+          stylePack,
+        });
+        const risoTxtOff = risoCalloutIcon && fgW >= 140 ? 28 : 0;
+        if (risoCalloutIcon && fgW >= 140) {
+          builder.addShape({
+            kind: "svg",
+            id: builder.nextId("callout-icon"),
+            left: usableLeft + 12,
+            top: top + 14,
+            width: 18,
+            height: 18,
+            svg: risoCalloutIcon,
+            layer: "front",
+          });
+        }
         let innerTop = top + 10;
         if (title) {
           builder.addShape({
             kind: "textbox",
             id: builder.nextId("callout-title"),
-            left: usableLeft + 14,
+            left: usableLeft + 14 + risoTxtOff,
             top: innerTop,
-            width: fgW - 28,
+            width: fgW - 28 - risoTxtOff,
             height: titleH,
             text: title.toUpperCase(),
             fontSize: 9.5,
             fontFamily: monoFont,
             bold: true,
-            color: "#FF48B0",
+            color: readableAccentOn("#FF48B0", "#FAF4E8", "#1D1B4B", 3.6, "#C41878"),
           });
           innerTop += titleH + 2;
         }
         builder.addShape({
           kind: "textbox",
           id: builder.nextId("callout-text"),
-          left: usableLeft + 14,
+          left: usableLeft + 14 + risoTxtOff,
           top: innerTop,
-          width: fgW - 28,
+          width: fgW - 28 - risoTxtOff,
           height: bodyH,
           text,
           fontSize: 13.5,
@@ -2575,11 +2618,12 @@ function renderNode(
           borderColor: isGum ? "#000000" : "#140D0A",
           borderWeight: 2,
         });
-        const cIcon = buildIconSvg(asString(p.icon) || undefined, "#A8150F", 18, {
+        const cIcon = buildIconSvg(asString(p.icon) || undefined, "#A8150F", 20, {
           fallbackText: `${title} ${text}`,
           kind: "callout",
           tone: tone === "success" || tone === "warning" ? tone : "info",
           strokeScale: 1.15,
+          stylePack,
         });
         const txtOff = cIcon && fgW >= 140 ? 28 : 0;
         if (cIcon && fgW >= 140) {
@@ -2762,32 +2806,113 @@ function renderNode(
           borderColor: isRiso ? "#1D1B4B" : isGum ? "#000000" : "#140D0A",
           borderWeight: isRiso ? 1.5 : 2,
         });
-        const cardIcon = buildIconSvg(asString(p.icon) || undefined, isRiso ? "#1D1B4B" : "#140D0A", 20, {
+        const cardIcon = buildIconSvg(asString(p.icon) || undefined, isRiso ? "#1D1B4B" : "#140D0A", 22, {
           fallbackText: `${title} ${body}`,
           kind: "card",
           strokeScale: 1.15,
+          stylePack,
         });
-        if (cardIcon && fgW >= 120) {
+        let innerY = top + 14;
+        const showMedallion = Boolean(cardIcon) && fgW >= 150;
+        if (showMedallion && cardIcon) {
+          if (isRiso) {
+            builder.addShape({
+              kind: "ellipse",
+              id: builder.nextId("card-medallion-bg"),
+              left: left + 18,
+              top: innerY + 3,
+              width: 34,
+              height: 34,
+              fillColor: accent ? "#FFE800" : "#FF48B0",
+              fillTransparency: 0.42,
+            });
+            builder.addShape({
+              kind: "ellipse",
+              id: builder.nextId("card-medallion-ring"),
+              left: left + 14,
+              top: innerY,
+              width: 34,
+              height: 34,
+              fillColor: "#FAF4E8",
+              borderColor: "#1D1B4B",
+              borderWeight: 1.5,
+            });
+            builder.addShape({
+              kind: "svg",
+              id: builder.nextId("card-icon"),
+              left: left + 20,
+              top: innerY + 6,
+              width: 22,
+              height: 22,
+              svg: cardIcon,
+              layer: "front",
+            });
+          } else {
+            const mFill = isGum
+              ? accent
+                ? "#FFC900"
+                : "#FF90E8"
+              : accent
+                ? pal.canvasLight || "#FFF3E1"
+                : pal.accent || "#FFC531";
+            builder.addShape({
+              kind: boxKind,
+              cornerRadiusPt: radius,
+              id: builder.nextId("card-medallion-shadow"),
+              left: left + 17,
+              top: innerY + 3,
+              width: 36,
+              height: 36,
+              fillColor: isGum ? "#000000" : "#140D0A",
+            });
+            builder.addShape({
+              kind: boxKind,
+              cornerRadiusPt: radius,
+              id: builder.nextId("card-medallion-bg"),
+              left: left + 14,
+              top: innerY,
+              width: 36,
+              height: 36,
+              fillColor: mFill,
+              borderColor: isGum ? "#000000" : "#140D0A",
+              borderWeight: 2,
+            });
+            builder.addShape({
+              kind: "svg",
+              id: builder.nextId("card-icon"),
+              left: left + 21,
+              top: innerY + 7,
+              width: 22,
+              height: 22,
+              svg: cardIcon,
+              layer: "front",
+            });
+          }
+          // Bold card index numeral in top-right corner
           builder.addShape({
-            kind: "svg",
-            id: builder.nextId("card-icon"),
-            left: left + fgW - 30,
-            top: top + 11,
-            width: 18,
-            height: 18,
-            svg: cardIcon,
-            layer: "front",
+            kind: "textbox",
+            id: builder.nextId("card-idx"),
+            left: left + fgW - 52,
+            top: innerY + 4,
+            width: 38,
+            height: 28,
+            text: String(Math.max(1, Math.round((left - 40) / Math.max(120, width)) + 1)).padStart(2, "0"),
+            fontSize: 18,
+            fontFamily: headingFont,
+            bold: true,
+            color: isRiso ? "#0078BF" : "#140D0A",
+            align: "right",
           });
+          innerY += 46;
         }
-        let innerY = top + 12;
         if (title) {
-          const th = estimateTextHeight(title, fgW - (cardIcon && fgW >= 120 ? 48 : 28), 15, 4);
+          const th = estimateTextHeight(title, fgW - 28, 15, 4);
           builder.addShape({
             kind: "textbox",
             id: builder.nextId("card-title"),
             left: left + 14,
             top: innerY,
-            width: fgW - (cardIcon && fgW >= 120 ? 48 : 28),
+            width: fgW - 28,
             height: th,
             text: title,
             fontSize: 15,
@@ -2870,15 +2995,62 @@ function renderNode(
         }
       }
 
-      builder.addShape({
-        kind: "rect",
-        id: builder.nextId("card-rule"),
-        left,
-        top,
-        width,
-        height: accent ? 2.5 : 1.25,
-        fillColor: accent ? pal.accent : pal.borderStrong,
-      });
+      const isWin95Card = ctx.style.eraId === "classic-win";
+      if (isWin95Card && !openCanvas) {
+        // Authentic 90s Win95 window titlebar strip with _ □ × control glyphs
+        builder.addShape({
+          kind: "rect",
+          id: builder.nextId("card-winbar"),
+          left: left + 1,
+          top: top + 1,
+          width: width - 2,
+          height: 20,
+          fillColor: accent ? "#000080" : "#808080",
+        });
+        builder.addShape({
+          kind: "textbox",
+          id: builder.nextId("card-wintitle"),
+          left: left + 7,
+          top: top + 2,
+          width: Math.max(40, width - 58),
+          height: 18,
+          text: (title || "PANEL.EXE").toUpperCase(),
+          fontSize: 8.5,
+          fontFamily: monoFont,
+          bold: true,
+          color: "#FFFFFF",
+          valign: "middle",
+        });
+        ["_","□","×"].forEach((glyph, gIdx) => {
+          builder.addShape({
+            kind: "rect",
+            id: builder.nextId(`card-winbtn-${gIdx}`),
+            left: left + width - 48 + gIdx * 15,
+            top: top + 4,
+            width: 13,
+            height: 13,
+            fillColor: "#C0C0C0",
+            borderColor: "#404040",
+            borderWeight: 0.75,
+            text: glyph,
+            fontSize: 7.5,
+            fontFamily: monoFont,
+            bold: true,
+            textColor: "#000000",
+            align: "center",
+          });
+        });
+      } else {
+        builder.addShape({
+          kind: "rect",
+          id: builder.nextId("card-rule"),
+          left,
+          top,
+          width,
+          height: accent ? 2.5 : 1.25,
+          fillColor: accent ? pal.accent : pal.borderStrong,
+        });
+      }
 
       const padX = openCanvas ? 0 : 14;
       const cIconCol = readableAccentOn(
@@ -2887,25 +3059,110 @@ function renderNode(
         ctx.dark ? pal.inkOnDark : pal.ink,
         3.2,
       );
-      const nonBrutalCardIcon = buildIconSvg(asString(p.icon) || undefined, cIconCol, 18, {
+      const nonBrutalCardIcon = buildIconSvg(asString(p.icon) || undefined, cIconCol, 22, {
         fallbackText: `${title} ${body}`,
         kind: "card",
+        stylePack,
       });
-      if (nonBrutalCardIcon && width >= 120) {
-        builder.addShape({
-          kind: "svg",
-          id: builder.nextId("card-icon"),
-          left: left + width - (openCanvas ? 18 : 28),
-          top: top + 11,
-          width: 16,
-          height: 16,
-          svg: nonBrutalCardIcon,
-          layer: "front",
-        });
+      let innerY = top + (isWin95Card ? 30 : 14);
+      const showNonBrutalMedallion = Boolean(nonBrutalCardIcon) && width >= 150;
+      if (showNonBrutalMedallion && nonBrutalCardIcon) {
+        if (cardEra.sketchRoughness > 0) {
+          builder.addShape({
+            kind: "svg",
+            id: builder.nextId("card-sketch-badge"),
+            left: left + padX - 4,
+            top: innerY - 4,
+            width: 44,
+            height: 44,
+            svg: buildRoughCircleBadgeSvg(44, {
+              stroke: ctx.dark ? pal.inkOnDark : pal.borderStrong,
+              fill: accent ? pal.accentSoft || pal.accentTint : pal.surface,
+              seedKey: `badge-${title}-${left}`,
+            }),
+            layer: "back",
+          });
+          builder.addShape({
+            kind: "svg",
+            id: builder.nextId("card-icon"),
+            left: left + padX + 7,
+            top: innerY + 7,
+            width: 22,
+            height: 22,
+            svg: nonBrutalCardIcon,
+            layer: "front",
+          });
+        } else if (comp === "bauhaus-block") {
+          const bShapes: Array<"ellipse" | "rect" | "diamond"> = ["ellipse", "rect", "diamond"];
+          const bIdx = Math.max(0, Math.round((left - 40) / Math.max(120, width))) % 3;
+          const bFill = bIdx === 0 ? pal.accent : bIdx === 1 ? pal.accentBright : pal.ink;
+          const bIcon = buildIconSvg(asString(p.icon) || undefined, "#FFFFFF", 20, {
+            fallbackText: `${title} ${body}`,
+            kind: "card",
+            stylePack,
+          });
+          builder.addShape({
+            kind: bShapes[bIdx],
+            id: builder.nextId("card-medallion-bg"),
+            left: left + padX,
+            top: innerY,
+            width: 34,
+            height: 34,
+            fillColor: bFill,
+          });
+          if (bIcon) {
+            builder.addShape({
+              kind: "svg",
+              id: builder.nextId("card-icon"),
+              left: left + padX + 7,
+              top: innerY + 7,
+              width: 20,
+              height: 20,
+              svg: bIcon,
+              layer: "front",
+            });
+          }
+        } else if (openCanvas) {
+          // Pure open-canvas editorial/minimal icon sitting directly on canvas — zero box!
+          builder.addShape({
+            kind: "svg",
+            id: builder.nextId("card-icon"),
+            left: left + padX,
+            top: innerY,
+            width: 26,
+            height: 26,
+            svg: nonBrutalCardIcon,
+            layer: "front",
+          });
+        } else {
+          // Blueprint / Industrial TE / BoldKit dot-matrix / Win95 crisp framed icon square
+          builder.addShape({
+            kind: "rect",
+            id: builder.nextId("card-medallion-bg"),
+            left: left + padX,
+            top: innerY,
+            width: 34,
+            height: 34,
+            fillColor: ctx.dark ? pal.canvasDark : pal.canvasLight,
+            borderColor: comp === "blueprint-draft" ? pal.accent : ctx.dark ? pal.borderDark : pal.borderStrong,
+            borderWeight: comp === "blueprint-draft" ? 1 : 1.5,
+            borderDash: comp === "blueprint-draft",
+          });
+          builder.addShape({
+            kind: "svg",
+            id: builder.nextId("card-icon"),
+            left: left + padX + 7,
+            top: innerY + 7,
+            width: 20,
+            height: 20,
+            svg: nonBrutalCardIcon,
+            layer: "front",
+          });
+        }
+        innerY += 44;
       }
-      let innerY = top + 12;
       if (title) {
-        const titleW = width - padX * 2 - (nonBrutalCardIcon && width >= 120 ? 24 : 0);
+        const titleW = width - padX * 2;
         const th = estimateTextHeight(title, titleW, 15, 4);
         builder.addShape({
           kind: "textbox",
@@ -3139,27 +3396,48 @@ function renderNode(
             pal.chartSeries && pal.chartSeries.length > 0
               ? pal.chartSeries[i % pal.chartSeries.length]
               : undefined;
-          builder.addShape({
-            kind: "rect",
-            id: builder.nextId(`bar-fill-${i}`),
-            left: barX,
-            top: barY,
-            width: barW,
-            height: barH,
-            fillColor: seriesColor
-              ? seriesColor
-              : isBrutal
-                ? isHighlight
-                  ? pal.accent
-                  : pal.accentBright
-                : isHighlight
-                  ? ctx.dark
-                    ? pal.accentBright
-                    : pal.accent
-                  : pal.chartMuted,
-            borderColor: isBrutal ? pal.borderStrong : undefined,
-            borderWeight: isBrutal ? 1.5 : undefined,
-          });
+          const barColor = seriesColor
+            ? seriesColor
+            : isBrutal
+              ? isHighlight
+                ? pal.accent
+                : pal.accentBright
+              : isHighlight
+                ? ctx.dark
+                  ? pal.accentBright
+                  : pal.accent
+                : pal.chartMuted;
+          if (resolveEra(ctx.style).sketchRoughness > 0 && barH >= 14 && barW >= 16) {
+            builder.addShape({
+              kind: "svg",
+              id: builder.nextId(`bar-sketch-${i}`),
+              left: barX - 2,
+              top: barY - 2,
+              width: barW + 4,
+              height: barH + 4,
+              svg: buildRoughCardSvg(barW + 4, barH + 4, {
+                stroke: ctx.dark ? pal.inkOnDark : pal.borderStrong,
+                fill: barColor,
+                fillStyle: isHighlight ? "cross-hatch" : "hachure",
+                roughness: 1.0,
+                strokeWidth: 1.5,
+                seedKey: `bar-${labels[i]}-${i}`,
+              }),
+              layer: "back",
+            });
+          } else {
+            builder.addShape({
+              kind: "rect",
+              id: builder.nextId(`bar-fill-${i}`),
+              left: barX,
+              top: barY,
+              width: barW,
+              height: barH,
+              fillColor: barColor,
+              borderColor: isBrutal ? pal.borderStrong : undefined,
+              borderWeight: isBrutal ? 1.5 : undefined,
+            });
+          }
 
           builder.addShape({
             kind: "textbox",
@@ -3499,20 +3777,46 @@ function renderNode(
             weight: 0.6,
           });
         }
-        builder.addShape({
-          kind: "textbox",
-          id: builder.nextId(`list-num-${i}`),
-          left,
-          top: curY,
-          width: 34,
-          height: rowH,
-          text: ordered ? String(i + 1).padStart(2, "0") : "—",
-          fontSize: 13,
-          fontFamily: comp === "blueprint-draft" ? monoFont : headingFont,
-          bold: true,
-          color: ctx.dark ? pal.accentBright : pal.accent,
-          valign: "middle",
-        });
+        const listIconCol = readableAccentOn(
+          ctx.dark ? pal.accentBright : pal.accent,
+          ctx.dark ? pal.canvasDark : pal.canvasLight,
+          ctx.dark ? pal.inkOnDark : pal.ink,
+          3.4,
+        );
+        const listIconSvg = !ordered
+          ? buildIconSvg(undefined, listIconCol, 16, {
+              fallbackText: text,
+              kind: "list",
+              stylePack,
+            })
+          : null;
+        if (listIconSvg) {
+          builder.addShape({
+            kind: "svg",
+            id: builder.nextId(`list-icon-${i}`),
+            left: left + 4,
+            top: curY + Math.max(0, Math.round((rowH - 16) / 2)),
+            width: 16,
+            height: 16,
+            svg: listIconSvg,
+            layer: "front",
+          });
+        } else {
+          builder.addShape({
+            kind: "textbox",
+            id: builder.nextId(`list-num-${i}`),
+            left,
+            top: curY,
+            width: 34,
+            height: rowH,
+            text: ordered ? String(i + 1).padStart(2, "0") : "—",
+            fontSize: 13,
+            fontFamily: comp === "blueprint-draft" ? monoFont : headingFont,
+            bold: true,
+            color: listIconCol,
+            valign: "middle",
+          });
+        }
         builder.addShape({
           kind: "textbox",
           id: builder.nextId(`list-item-${i}`),
@@ -3535,11 +3839,11 @@ function renderNode(
     case "Steps": {
       // Architectural horizontal milestone timeline — zero clunky chevrons
       const items = asStringArray(p.items).slice(0, 6);
-      const height = 92;
+      const height = 108;
       if (items.length === 0) return height;
 
       const slotW = width / items.length;
-      const trackY = top + 36;
+      const trackY = top + 34;
       const accentCol = ctx.dark ? pal.accentBright : pal.accent;
       const firstX = left + slotW / 2;
       const lastX = left + (items.length - 1) * slotW + slotW / 2;
@@ -3553,57 +3857,117 @@ function renderNode(
           width: Math.max(1, lastX - firstX),
           height: 1,
           color: ctx.dark ? pal.borderDark : pal.borderStrong,
-          weight: 1,
+          weight: 1.5,
         });
       }
 
       const squareNode =
+        comp === "brutalist-poster" ||
+        comp === "gumroad-pop" ||
         comp === "swiss-rail" ||
         comp === "bauhaus-block" ||
         comp === "blueprint-draft" ||
         comp === "tufte-paper" ||
         comp === "executive-navy";
+      const isBrutalStep = comp === "brutalist-poster" || comp === "gumroad-pop";
+      const stepEra = resolveEra(ctx.style);
 
       for (let i = 0; i < items.length; i++) {
         const cx = left + i * slotW + slotW / 2;
         const isLast = i === items.length - 1;
+        const nodeSize = 34;
+        const nodeFill = isLast
+          ? accentCol
+          : ctx.dark
+            ? pal.surfaceDark
+            : pal.surface;
+        const nodeInk = isLast
+          ? readableAccentOn(ctx.dark ? pal.canvasDark : pal.ink, accentCol, "#140D0A", 4.0, "#FFFFFF")
+          : ctx.dark
+            ? pal.inkOnDark
+            : pal.ink;
+
+        if (stepEra.sketchRoughness > 0) {
+          builder.addShape({
+            kind: "svg",
+            id: builder.nextId(`step-sketch-${i}`),
+            left: cx - 22,
+            top: trackY - 22,
+            width: 44,
+            height: 44,
+            svg: buildRoughCircleBadgeSvg(44, {
+              stroke: ctx.dark ? pal.inkOnDark : pal.borderStrong,
+              fill: nodeFill,
+              seedKey: `step-${i}-${items[i]}`,
+            }),
+            layer: "back",
+          });
+        } else {
+          if (isBrutalStep) {
+            builder.addShape({
+              kind: "rect",
+              id: builder.nextId(`step-shadow-${i}`),
+              left: cx - nodeSize / 2 + 3,
+              top: trackY - nodeSize / 2 + 3,
+              width: nodeSize,
+              height: nodeSize,
+              fillColor: "#140D0A",
+            });
+          }
+          builder.addShape({
+            kind: squareNode ? "rect" : "ellipse",
+            id: builder.nextId(`step-node-${i}`),
+            left: cx - nodeSize / 2,
+            top: trackY - nodeSize / 2,
+            width: nodeSize,
+            height: nodeSize,
+            fillColor: nodeFill,
+            borderColor: isBrutalStep ? "#140D0A" : accentCol,
+            borderWeight: isBrutalStep ? 2 : 1.5,
+          });
+        }
+        const stIcon = buildIconSvg(undefined, nodeInk, 18, {
+          fallbackText: items[i],
+          kind: "step",
+          stylePack,
+        });
+        if (stIcon) {
+          builder.addShape({
+            kind: "svg",
+            id: builder.nextId(`step-icon-${i}`),
+            left: cx - 9,
+            top: trackY - 9,
+            width: 18,
+            height: 18,
+            svg: stIcon,
+            layer: "front",
+          });
+        }
 
         builder.addShape({
           kind: "textbox",
           id: builder.nextId(`step-num-${i}`),
           left: left + i * slotW + 2,
-          top: top + 2,
+          top: trackY + 20,
           width: slotW - 4,
-          height: 22,
+          height: 16,
           text: String(i + 1).padStart(2, "0"),
-          fontSize: 12.5,
-          fontFamily: comp === "blueprint-draft" ? monoFont : headingFont,
+          fontSize: 9,
+          fontFamily: monoFont,
           bold: true,
-          color: isLast ? accentCol : ctx.dark ? pal.mutedOnDark : pal.muted,
+          color: readableAccentOn(accentCol, ctx.dark ? pal.canvasDark : pal.canvasLight, ctx.dark ? pal.inkOnDark : pal.ink, 3.6),
           align: "center",
-        });
-
-        builder.addShape({
-          kind: squareNode ? "rect" : "ellipse",
-          id: builder.nextId(`step-node-${i}`),
-          left: cx - 5,
-          top: trackY - 5,
-          width: 10,
-          height: 10,
-          fillColor: isLast ? accentCol : ctx.dark ? pal.canvasDark : pal.canvasLight,
-          borderColor: accentCol,
-          borderWeight: 1.75,
         });
 
         builder.addShape({
           kind: "textbox",
           id: builder.nextId(`step-label-${i}`),
           left: left + i * slotW + 4,
-          top: trackY + 12,
+          top: trackY + 37,
           width: slotW - 8,
-          height: 40,
+          height: 36,
           text: items[i],
-          fontSize: 12,
+          fontSize: 11.5,
           fontFamily: bodyFont,
           bold: isLast,
           color: ctx.dark ? pal.inkOnDark : pal.ink,
@@ -4160,12 +4524,32 @@ function renderHeroMetricTile(
   const innerW = fgW - padX * 2;
   const heroValSize = value.length > 9 ? 36 : value.length > 6 ? 46 : 56;
 
+  const heroIcon = buildIconSvg(asString(p.icon) || undefined, heroFg, 26, {
+    fallbackText: label,
+    kind: "metric",
+    trend: trend === "up" || trend === "down" ? trend : "neutral",
+    strokeScale: 1.15,
+    stylePack: resolveIconPackForStyle(ctx.style),
+  });
+  if (heroIcon && fgW >= 180) {
+    builder.addShape({
+      kind: "svg",
+      id: builder.nextId("metric-icon"),
+      left: left + fgW - 42,
+      top: top + 20,
+      width: 22,
+      height: 22,
+      svg: heroIcon,
+      layer: "front",
+    });
+  }
+
   builder.addShape({
     kind: "textbox",
     id: builder.nextId("metric-label"),
     left: left + padX,
     top: top + 24,
-    width: innerW,
+    width: innerW - (heroIcon && fgW >= 180 ? 30 : 0),
     height: 20,
     text: label.toUpperCase(),
     fontSize: 10,

@@ -1,4 +1,7 @@
-export type IconLibraryPrefix = "lucide" | "tabler" | "ph" | "simple-icons";
+import type { DeckStyleConfig } from "../themes/designSystems.ts";
+
+export type IconLibraryPrefix = "chunk-filled" | "lucide" | "tabler" | "ph" | "simple-icons";
+export type StyleIconPack = "chunk-filled" | "phosphor-duotone" | "tabler-filled" | "lucide";
 
 interface IconBundleData {
   prefix: IconLibraryPrefix;
@@ -11,10 +14,11 @@ const bundleCache = new Map<IconLibraryPrefix, IconBundleData>();
 let preloadPromise: Promise<void> | null = null;
 
 /**
- * Minimal crisp Lucide-compatible fallback icon bodies used strictly when
- * running synchronously before `lucide.json` has loaded (e.g., Node unit tests).
- * At runtime in PowerPoint / browser, `preloadDefaultIcons()` loads all 2,293
- * real Lucide SVGs (plus Tabler 7,041, Phosphor 9,161, Simple Icons 3,751).
+ * Minimal crisp fallback icon bodies used strictly when running synchronously
+ * before JSON bundles finish loading (e.g., Node unit tests).
+ * At runtime inside PowerPoint / browser, `preloadDefaultIcons()` loads all
+ * 22,887 real vector SVGs across chunk-filled (hugohe3/ppt-master), lucide,
+ * phosphor (incl. 1,526 duotone), tabler (incl. 1,407 filled), and simple-icons.
  */
 const FALLBACK_LUCIDE: Record<string, string> = {
   "trending-up":
@@ -50,8 +54,6 @@ const FALLBACK_LUCIDE: Record<string, string> = {
   palette:
     '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2"/></g>',
   plug: '<path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 22v-5m-3-9V2m6 6V2m3 6v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>',
-  "dollar-sign":
-    '<path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 2v20m5-17H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>',
   percent:
     '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M19 5 5 19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/></g>',
   package:
@@ -78,36 +80,120 @@ const FALLBACK_LUCIDE: Record<string, string> = {
     '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2m10 0H9m10 0h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></g>',
 };
 
+/**
+ * Exact verified cross-library concept map (canonical Lucide concept ->
+ * hugohe3/ppt-master chunk-filled, phosphor-duotone, and tabler-filled names).
+ */
+const PACK_NAME_MAP: Record<
+  string,
+  { "chunk-filled"?: string; "phosphor-duotone"?: string; "tabler-filled"?: string }
+> = {
+  "trending-up": { "chunk-filled": "arrow-trend-up", "phosphor-duotone": "trend-up-duotone", "tabler-filled": "chart-area-line-filled" },
+  "trending-down": { "chunk-filled": "arrow-trend-down", "phosphor-duotone": "trend-down-duotone", "tabler-filled": "chart-area-filled" },
+  "bar-chart-3": { "chunk-filled": "chart-bar", "phosphor-duotone": "chart-bar-duotone", "tabler-filled": "chart-area-line-filled" },
+  users: { "chunk-filled": "users", "phosphor-duotone": "users-duotone", "tabler-filled": "user-filled" },
+  "shield-check": { "chunk-filled": "shield-check", "phosphor-duotone": "shield-check-duotone", "tabler-filled": "shield-check-filled" },
+  zap: { "chunk-filled": "bolt", "phosphor-duotone": "lightning-duotone", "tabler-filled": "bolt-filled" },
+  rocket: { "chunk-filled": "rocket", "phosphor-duotone": "rocket-launch-duotone", "tabler-filled": "award-filled" },
+  globe: { "chunk-filled": "globe", "phosphor-duotone": "globe-duotone", "tabler-filled": "globe-filled" },
+  lock: { "chunk-filled": "key", "phosphor-duotone": "lock-duotone", "tabler-filled": "shield-check-filled" },
+  "alert-triangle": { "chunk-filled": "circle-info", "phosphor-duotone": "circle-wavy-warning-duotone", "tabler-filled": "alert-circle-filled" },
+  calendar: { "chunk-filled": "calendar", "phosphor-duotone": "calendar-check-duotone", "tabler-filled": "calendar-filled" },
+  "check-circle-2": { "chunk-filled": "badge-check", "phosphor-duotone": "check-circle-duotone", "tabler-filled": "circle-check-filled" },
+  lightbulb: { "chunk-filled": "lightbulb", "phosphor-duotone": "lightbulb-duotone", "tabler-filled": "bulb-filled" },
+  sparkles: { "chunk-filled": "sparkles", "phosphor-duotone": "sparkle-duotone", "tabler-filled": "sparkle-filled" },
+  target: { "chunk-filled": "target", "phosphor-duotone": "target-duotone", "tabler-filled": "target-filled" },
+  wallet: { "chunk-filled": "wallet", "phosphor-duotone": "wallet-duotone", "tabler-filled": "receipt-dollar-filled" },
+  palette: { "chunk-filled": "palette", "phosphor-duotone": "palette-duotone", "tabler-filled": "palette-filled" },
+  plug: { "chunk-filled": "plug", "phosphor-duotone": "plug-duotone", "tabler-filled": "layers-union-filled" },
+  percent: { "chunk-filled": "percent", "phosphor-duotone": "seal-percent-duotone", "tabler-filled": "circle-percentage-filled" },
+  package: { "chunk-filled": "box", "phosphor-duotone": "package-duotone", "tabler-filled": "package-filled" },
+  clock: { "chunk-filled": "clock", "phosphor-duotone": "clock-duotone", "tabler-filled": "clock-filled" },
+  terminal: { "chunk-filled": "terminal", "phosphor-duotone": "terminal-window-duotone", "tabler-filled": "terminal-2-filled" },
+  layers: { "chunk-filled": "layers", "phosphor-duotone": "stack-duotone", "tabler-filled": "layers-union-filled" },
+  "arrow-right": { "chunk-filled": "arrow-right", "phosphor-duotone": "arrow-right-duotone", "tabler-filled": "arrow-right-circle-filled" },
+  "map-pin": { "chunk-filled": "map-pin", "phosphor-duotone": "map-pin-duotone", "tabler-filled": "map-pin-filled" },
+  flame: { "chunk-filled": "fire", "phosphor-duotone": "flame-duotone", "tabler-filled": "flame-filled" },
+  info: { "chunk-filled": "circle-info", "phosphor-duotone": "info-duotone", "tabler-filled": "info-circle-filled" },
+  compass: { "chunk-filled": "compass", "phosphor-duotone": "compass-duotone", "tabler-filled": "compass-filled" },
+  award: { "chunk-filled": "trophy", "phosphor-duotone": "trophy-duotone", "tabler-filled": "trophy-filled" },
+  truck: { "chunk-filled": "truck", "phosphor-duotone": "truck-duotone", "tabler-filled": "truck-filled" },
+};
+
 const SEMANTIC_RULES: Array<[RegExp, string]> = [
   [/\b(revenue|sales|mrr|arr|income|topline|earnings|gmv)\b/i, "trending-up"],
   [/\b(margin|percent|yield|rate|efficiency|roi|ebitda|ratio)\b/i, "percent"],
-  [/\b(retention|churn|customer|client|user|team|people|hiring|nps|community)\b/i, "users"],
+  [/\b(retention|churn|customer|client|user|team|people|hiring|nps|community|partner|portal)\b/i, "users"],
   [/\b(reliability|trust|uptime|sla|safe|safety|verified|compliance|quality|zero dropped)\b/i, "shield-check"],
-  [/\b(speed|fast|latency|realtime|real-time|velocity|performance|instant|power|energy)\b/i, "zap"],
+  [/\b(speed|fast|latency|realtime|real-time|velocity|performance|instant|power|energy|checkout|mobile)\b/i, "zap"],
   [/\b(growth|launch|expand|expansion|scale|rollout|momentum|acceleration|signal)\b/i, "rocket"],
-  [/\b(delivery|shipping|freight|logistics|supply|fleet|on-time|fulfillment|warehouse)\b/i, "truck"],
+  [/\b(delivery|shipping|freight|logistics|supply|fleet|on-time|fulfillment|warehouse|inventory)\b/i, "truck"],
   [/\b(region|global|world|market|country|geo|international|hub|locations?)\b/i, "globe"],
   [/\b(north|south|east|west|central|midwest|map|store|site|branch)\b/i, "map-pin"],
   [/\b(security|privacy|auth|encrypt|access|secret|key|guard|cyber)\b/i, "lock"],
   [/\b(risk|warn|warning|watch|alert|issue|blocker|caution|decline|drop)\b/i, "alert-triangle"],
-  [/\b(plan|roadmap|schedule|quarter|q[1-4]|milestone|timeline|date|calendar|phase)\b/i, "calendar"],
-  [/\b(done|ready|pass|passed|live|status|complete|approved|success|check|highlight)\b/i, "check-circle-2"],
+  [/\b(plan|roadmap|schedule|quarter|q[1-4]|milestone|timeline|date|calendar|phase|spring|catalog)\b/i, "calendar"],
+  [/\b(done|ready|pass|passed|live|status|complete|approved|success|check|highlight|confirm)\b/i, "check-circle-2"],
   [/\b(chart|data|analytics|metric|kpi|order|volume|trend|breakdown|report|score)\b/i, "bar-chart-3"],
   [/\b(idea|insight|thesis|lesson|learn|why|strategy|vision|summary|executive)\b/i, "lightbulb"],
-  [/\b(ai|agent|llm|model|smart|auto|magic|creative|openui|burn)\b/i, "sparkles"],
+  [/\b(ai|agent|llm|model|smart|auto|magic|creative|openui|burn|icon)\b/i, "sparkles"],
   [/\b(mcp|tool|tooling|plugin|connect|bridge|api|integration|webhook|extension)\b/i, "plug"],
   [/\b(cost|budget|price|pricing|spend|capital|fund|funding|invest|investment|dollar|\$)\b/i, "wallet"],
   [/\b(target|goal|objective|okr|focus|mission|aim)\b/i, "target"],
   [/\b(design|style|palette|color|brand|visual|theme|layout|craft|art|editorial)\b/i, "palette"],
   [/\b(code|cli|dev|terminal|script|build|system|infra|ops|stack|tech)\b/i, "terminal"],
   [/\b(layer|architecture|platform|module|component|preset|version)\b/i, "layers"],
-  [/\b(time|hour|minute|duration|wait|sla|cycle)\b/i, "clock"],
+  [/\b(time|hour|minute|duration|wait|cycle)\b/i, "clock"],
   [/\b(win|winner|award|lead|leading|best|top|champion)\b/i, "award"],
-  [/\b(product|inventory|catalog|package|sku|item)\b/i, "package"],
+  [/\b(product|sku|item|package|warehouse automation)\b/i, "package"],
   [/\b(fire|hot|bold|brutal|flame|urgent)\b/i, "flame"],
-  [/\b(next|cta|go|start|action|confirm|submit|approve)\b/i, "arrow-right"],
+  [/\b(next|cta|go|start|action|submit|approve)\b/i, "arrow-right"],
   [/\b(direction|compass|navigate|explore)\b/i, "compass"],
 ];
+
+/**
+ * Picks the authentic icon weight family for each slide style (inspired by hugohe3/ppt-master):
+ * - Bold / brutalist / pop -> heavy solid `chunk-filled`
+ * - Editorial / riso / sketch / executive -> layered two-tone `phosphor-duotone`
+ * - Retro OS / hardware / nocturne -> solid rounded `tabler-filled`
+ * - Swiss / blueprint / Tufte / terminal / minimal -> crisp stroke `lucide`
+ */
+export function resolveIconPackForStyle(style: Pick<DeckStyleConfig, "presetId" | "composition" | "eraId">): StyleIconPack {
+  const { presetId, composition, eraId } = style;
+  if (
+    composition === "brutalist-poster" ||
+    composition === "gumroad-pop" ||
+    composition === "neo-tokyo" ||
+    composition === "swiss-punk" ||
+    eraId === "dot-matrix" ||
+    presetId === "boldkit-dot-matrix" ||
+    presetId === "neobrutalism-sky" ||
+    presetId === "retroui-yellow" ||
+    presetId === "retroui-lavender"
+  ) {
+    return "chunk-filled";
+  }
+  if (
+    composition === "riso-overprint" ||
+    composition === "editorial-split" ||
+    composition === "atelier-warm" ||
+    composition === "executive-navy" ||
+    composition === "nordic-clean" ||
+    composition === "bauhaus-block" ||
+    eraId === "sketchbook" ||
+    presetId === "sketchbook-paper"
+  ) {
+    return "phosphor-duotone";
+  }
+  if (
+    eraId === "classic-win" ||
+    composition === "industrial-te" ||
+    composition === "nocturne-gallery"
+  ) {
+    return "tabler-filled";
+  }
+  return "lucide";
+}
 
 export function registerIconBundle(bundle: IconBundleData): void {
   bundleCache.set(bundle.prefix, bundle);
@@ -129,20 +215,27 @@ export async function ensureIconLibrary(prefix: IconLibraryPrefix): Promise<bool
       return true;
     }
   } catch {
-    // Graceful fallback to built-in minimal Lucide paths
+    // Graceful fallback
   }
   return false;
 }
 
 export function preloadDefaultIcons(): Promise<void> {
   if (preloadPromise) return preloadPromise;
-  preloadPromise = ensureIconLibrary("lucide").then(() => undefined);
+  preloadPromise = Promise.all([
+    ensureIconLibrary("chunk-filled"),
+    ensureIconLibrary("lucide"),
+  ]).then(() => {
+    // Warm secondary stylistic icon families in the background (non-blocking)
+    void ensureIconLibrary("ph");
+    void ensureIconLibrary("tabler");
+  });
   return preloadPromise;
 }
 
 export function resolveSemanticIconName(
   text: string,
-  kind: "metric" | "card" | "callout" | "button" | "step" = "card",
+  kind: "metric" | "card" | "callout" | "button" | "step" | "list" = "card",
   trend?: "up" | "down" | "neutral",
   tone?: "info" | "success" | "warning",
 ): string {
@@ -158,26 +251,65 @@ export function resolveSemanticIconName(
   }
   if (kind === "button") return "arrow-right";
   if (kind === "step") return "check-circle-2";
+  if (kind === "list") return "arrow-right";
   return "sparkles";
 }
 
-function parseIconRef(ref: string): { prefix: IconLibraryPrefix; name: string } {
+function parseIconRef(ref: string): { prefix: IconLibraryPrefix; name: string; explicit: boolean } {
   const trimmed = ref.trim().toLowerCase();
   const colonIdx = trimmed.indexOf(":");
   if (colonIdx > 0) {
     const pfx = trimmed.slice(0, colonIdx);
     const name = trimmed.slice(colonIdx + 1).trim();
-    if (pfx === "lucide" || pfx === "tabler" || pfx === "ph" || pfx === "simple-icons") {
-      return { prefix: pfx, name };
+    if (
+      pfx === "chunk-filled" ||
+      pfx === "lucide" ||
+      pfx === "tabler" ||
+      pfx === "ph" ||
+      pfx === "simple-icons"
+    ) {
+      return { prefix: pfx, name, explicit: true };
     }
   }
-  return { prefix: "lucide", name: trimmed.replace(/\s+/g, "-") };
+  return { prefix: "lucide", name: trimmed.replace(/\s+/g, "-"), explicit: false };
+}
+
+function lookupInPack(
+  pack: StyleIconPack,
+  canonicalName: string,
+): { prefix: IconLibraryPrefix; width: number; height: number; body: string } | null {
+  if (pack === "chunk-filled") {
+    const b = bundleCache.get("chunk-filled");
+    const mapped = PACK_NAME_MAP[canonicalName]?.["chunk-filled"] ?? canonicalName;
+    if (b?.icons[mapped]) {
+      return { prefix: "chunk-filled", width: b.width || 16, height: b.height || 16, body: b.icons[mapped] };
+    }
+  } else if (pack === "phosphor-duotone") {
+    const b = bundleCache.get("ph");
+    const mapped = PACK_NAME_MAP[canonicalName]?.["phosphor-duotone"] ?? `${canonicalName}-duotone`;
+    if (b?.icons[mapped]) {
+      return { prefix: "ph", width: b.width || 256, height: b.height || 256, body: b.icons[mapped] };
+    }
+  } else if (pack === "tabler-filled") {
+    const b = bundleCache.get("tabler");
+    const mapped = PACK_NAME_MAP[canonicalName]?.["tabler-filled"] ?? `${canonicalName}-filled`;
+    if (b?.icons[mapped]) {
+      return { prefix: "tabler", width: b.width || 24, height: b.height || 24, body: b.icons[mapped] };
+    }
+  } else if (pack === "lucide") {
+    const b = bundleCache.get("lucide");
+    if (b?.icons[canonicalName]) {
+      return { prefix: "lucide", width: b.width || 24, height: b.height || 24, body: b.icons[canonicalName] };
+    }
+  }
+  return null;
 }
 
 /**
- * Resolves an explicit icon ref (e.g. `"rocket"`, `"tabler:flame"`, `"simple-icons:stripe"`)
- * or falls back to semantic matching, returning a crisp, PowerPoint-`XmlSvg`-safe inline SVG
- * with zero `currentColor` references.
+ * Resolves an explicit icon ref (e.g. `"chunk-filled:rocket"`, `"ph:flame-duotone"`, `"simple-icons:stripe"`)
+ * OR automatically picks a semantic icon from the active style's matched icon weight family
+ * (`chunk-filled` / `phosphor-duotone` / `tabler-filled` / `lucide`).
+ * Emits concrete hex colors with zero `currentColor` for PowerPoint `XmlSvg` compatibility.
  */
 export function buildIconSvg(
   explicitRef: string | undefined,
@@ -185,10 +317,11 @@ export function buildIconSvg(
   sizePx = 24,
   opts?: {
     fallbackText?: string;
-    kind?: "metric" | "card" | "callout" | "button" | "step";
+    kind?: "metric" | "card" | "callout" | "button" | "step" | "list";
     trend?: "up" | "down" | "neutral";
     tone?: "info" | "success" | "warning";
     strokeScale?: number;
+    stylePack?: StyleIconPack;
   },
 ): string | null {
   const refStr = explicitRef?.trim()
@@ -198,63 +331,65 @@ export function buildIconSvg(
       : "";
   if (!refStr) return null;
 
-  const { prefix, name } = parseIconRef(refStr);
-  let width = 24;
-  let height = 24;
-  let body: string | undefined;
-  let isBrand = prefix === "simple-icons";
+  const parsed = parseIconRef(refStr);
+  const canonical = parsed.explicit
+    ? parsed.name
+    : opts?.fallbackText && !explicitRef?.trim()
+      ? refStr
+      : parsed.name;
 
-  const bundle = bundleCache.get(prefix);
-  if (bundle && bundle.icons[name]) {
-    width = bundle.width || 24;
-    height = bundle.height || 24;
-    body = bundle.icons[name];
-  } else if (prefix !== "lucide") {
-    // Fallback to semantic Lucide icon if requested secondary library isn't loaded yet
-    const lucide = bundleCache.get("lucide");
-    const fallbackName = opts?.fallbackText
-      ? resolveSemanticIconName(opts.fallbackText, opts.kind, opts.trend, opts.tone)
-      : name;
-    if (lucide?.icons[fallbackName]) {
-      width = lucide.width || 24;
-      height = lucide.height || 24;
-      body = lucide.icons[fallbackName];
-      isBrand = false;
-    } else if (FALLBACK_LUCIDE[fallbackName]) {
-      body = FALLBACK_LUCIDE[fallbackName];
-      isBrand = false;
+  let hit: { prefix: IconLibraryPrefix; width: number; height: number; body: string } | null = null;
+
+  // 1. Explicit prefixed library lookup (e.g. `simple-icons:stripe`, `chunk-filled:bolt`)
+  if (parsed.explicit) {
+    const b = bundleCache.get(parsed.prefix);
+    if (b?.icons[parsed.name]) {
+      hit = { prefix: parsed.prefix, width: b.width || 24, height: b.height || 24, body: b.icons[parsed.name] };
     }
   }
 
-  if (!body && FALLBACK_LUCIDE[name]) {
-    body = FALLBACK_LUCIDE[name];
-    isBrand = false;
+  // 2. Style-matched pack lookup (chunk-filled / phosphor-duotone / tabler-filled / lucide)
+  if (!hit && opts?.stylePack) {
+    hit = lookupInPack(opts.stylePack, canonical);
+    if (!hit && opts.fallbackText) {
+      hit = lookupInPack(
+        opts.stylePack,
+        resolveSemanticIconName(opts.fallbackText, opts.kind, opts.trend, opts.tone),
+      );
+    }
   }
 
-  if (!body && opts?.fallbackText) {
+  // 3. Fallback to Lucide bundle or compact built-in Lucide paths
+  if (!hit) {
+    const lucide = bundleCache.get("lucide");
+    if (lucide?.icons[canonical]) {
+      hit = { prefix: "lucide", width: lucide.width || 24, height: lucide.height || 24, body: lucide.icons[canonical] };
+    } else if (FALLBACK_LUCIDE[canonical]) {
+      hit = { prefix: "lucide", width: 24, height: 24, body: FALLBACK_LUCIDE[canonical] };
+    }
+  }
+  if (!hit && opts?.fallbackText) {
     const sem = resolveSemanticIconName(opts.fallbackText, opts.kind, opts.trend, opts.tone);
     const lucide = bundleCache.get("lucide");
     if (lucide?.icons[sem]) {
-      width = lucide.width || 24;
-      height = lucide.height || 24;
-      body = lucide.icons[sem];
+      hit = { prefix: "lucide", width: lucide.width || 24, height: lucide.height || 24, body: lucide.icons[sem] };
     } else if (FALLBACK_LUCIDE[sem]) {
-      body = FALLBACK_LUCIDE[sem];
+      hit = { prefix: "lucide", width: 24, height: 24, body: FALLBACK_LUCIDE[sem] };
     }
-    isBrand = false;
   }
+  if (!hit) return null;
 
-  if (!body) return null;
-
-  let colored = body.replace(/currentColor/g, colorHex);
-  if (opts?.strokeScale && opts.strokeScale !== 1 && !isBrand) {
+  const isBrand = hit.prefix === "simple-icons";
+  const isSolid = hit.prefix === "chunk-filled" || isBrand || hit.body.includes('fill="currentColor"') && !hit.body.includes('stroke="currentColor"');
+  let colored = hit.body.replace(/currentColor/g, colorHex);
+  if (opts?.strokeScale && opts.strokeScale !== 1 && !isSolid && hit.prefix === "lucide") {
     colored = colored.replace(/stroke-width="([0-9.]+)"/g, (_m, w) => {
       const scaled = Math.max(1.2, Math.min(3.5, Number(w) * opts.strokeScale!));
       return `stroke-width="${scaled.toFixed(2)}"`;
     });
   }
-  const needsFill = isBrand || (!colored.includes("stroke=") && !colored.includes("fill="));
-  const rootFill = needsFill ? colorHex : "none";
+  const needsRootFill = isSolid || (!colored.includes("stroke=") && !colored.includes("fill="));
+  const rootFill = needsRootFill ? colorHex : "none";
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${sizePx}" height="${sizePx}" viewBox="0 0 ${width} ${height}" fill="${rootFill}">${colored}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${sizePx}" height="${sizePx}" viewBox="0 0 ${hit.width} ${hit.height}" fill="${rootFill}">${colored}</svg>`;
 }

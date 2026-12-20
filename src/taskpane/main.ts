@@ -9,6 +9,7 @@ import type {
 } from "../bridge/cliRunner.ts";
 import type { BridgeEvent, StylePatchPayload } from "../bridge/mcpHandler.ts";
 import { buildVersionGallery, composeApprovedDeck, type VersionGalleryPlan } from "../layout/versionGallery.ts";
+import { attachAnatomyOverlay } from "../renderer/anatomyOverlay.ts";
 import { StreamingDeckRenderer } from "../renderer/deckRenderer.ts";
 import {
   MockPowerPointDriver,
@@ -583,6 +584,7 @@ function renderElementTuner(): void {
       selectedElement = el.id;
       renderElementTuner();
       renderBigPreviewSvg();
+      void syncSelectedElementHighlightToPowerPoint();
     });
     elementPickerRow.appendChild(btn);
   }
@@ -681,6 +683,30 @@ function refreshPreviewAll(): void {
   refreshSyncedStyleStrip();
 }
 
+async function syncSelectedElementHighlightToPowerPoint(): Promise<void> {
+  if (!isOfficeHost || !showElementLabels) return;
+  try {
+    const cfg = currentStyleConfig();
+    const rawSlides = buildPreviewSlides(cfg);
+    const sIdx = Math.max(0, Math.min(rawSlides.length - 1, previewSlideIdx));
+    const slide = attachAnatomyOverlay(rawSlides[sIdx], cfg, selectedElement);
+    const targetSlideIndex =
+      hoppedStyles.length > 0 && hoppedStyles[activeHopIdx]
+        ? hoppedStyles[activeHopIdx].startSlide + sIdx
+        : sIdx;
+    await driver.renderSlideShapes(
+      targetSlideIndex,
+      slide.shapes,
+      slide.speakerNotes,
+      slide.backgroundColor,
+      { autoSelect: false, clearAllExisting: true },
+    );
+    setStatus(`Highlighted "${selectedElement}" on PowerPoint Slide ${targetSlideIndex + 1}.`);
+  } catch (err) {
+    setStatus(`Highlight sync error: ${err instanceof Error ? err.message : String(err)}`);
+  }
+}
+
 async function pushPreviewSlidesToPowerPoint(cfg = currentStyleConfig()): Promise<void> {
   if (!isOfficeHost) {
     setStatus(`Previewing ${cfg.palette.name} (open inside PowerPoint to render live slides).`);
@@ -691,13 +717,18 @@ async function pushPreviewSlidesToPowerPoint(cfg = currentStyleConfig()): Promis
     hoppedStyles = [];
     renderSectionHopper();
     renderer.setStyle(cfg);
-    const slides = buildPreviewSlides(cfg);
+    const rawSlides = buildPreviewSlides(cfg);
+    const slides = showElementLabels
+      ? rawSlides.map((sl) => attachAnatomyOverlay(sl, cfg, selectedElement))
+      : rawSlides;
     await renderer.renderPreparedLayout({ width: 960, height: 540, slides }, "", {
       trimAfter: true,
       autoSelect: false,
       clearAllExisting: true,
     });
-    setStatus(`Updated PowerPoint with 4 sample slides (${cfg.presetId}).`);
+    setStatus(
+      `Updated PowerPoint with 4 sample slides (${cfg.presetId})${showElementLabels ? " with element labels & arrows" : ""}.`,
+    );
   } catch (err) {
     setStatus(`PowerPoint preview error: ${err instanceof Error ? err.message : String(err)}`);
   }
@@ -747,8 +778,12 @@ async function previewAllStylesInPowerPoint(): Promise<void> {
       setStatus(
         `Rendering ${cleanName} (${vi + 1}/${gallery.versions.length} · Slides ${ver.startSlideIndex + 1}–${ver.startSlideIndex + ver.slideCount})...`,
       );
+      const verStyle = resolveStyleConfig({ presetId: ver.styleId });
+      const verSlides = showElementLabels
+        ? ver.slides.map((sl) => attachAnatomyOverlay(sl, verStyle, selectedElement))
+        : ver.slides;
       await renderer.renderPreparedLayout(
-        { width: 960, height: 540, slides: ver.slides },
+        { width: 960, height: 540, slides: verSlides },
         "",
         {
           startSlideIndex: ver.startSlideIndex,
@@ -1681,6 +1716,21 @@ function bindEvents(): void {
   labelElementsToggle.addEventListener("change", () => {
     showElementLabels = labelElementsToggle.checked;
     renderBigPreviewSvg();
+    if (hoppedStyles.length > 0 && hoppedStyles[activeHopIdx] && isOfficeHost) {
+      const cfg = currentStyleConfig();
+      const rawSlides = buildPreviewSlides(cfg);
+      const slides = showElementLabels
+        ? rawSlides.map((sl) => attachAnatomyOverlay(sl, cfg, selectedElement))
+        : rawSlides;
+      void renderer.renderPreparedLayout({ width: 960, height: 540, slides }, "", {
+        startSlideIndex: hoppedStyles[activeHopIdx].startSlide,
+        trimAfter: false,
+        autoSelect: false,
+        clearAllExisting: true,
+      });
+    } else {
+      void pushPreviewSlidesToPowerPoint(currentStyleConfig());
+    }
   });
   stylePreviewSvg.addEventListener("click", (evt) => {
     const pin = (evt.target as HTMLElement | null)?.closest<SVGElement>(".anatomy-pin[data-element]");
@@ -1690,6 +1740,7 @@ function bindEvents(): void {
     selectedElement = elId;
     renderElementTuner();
     renderBigPreviewSvg();
+    void syncSelectedElementHighlightToPowerPoint();
   });
   elementPresetPrev.addEventListener("click", () => cycleSelectedElement(-1));
   elementPresetNext.addEventListener("click", () => cycleSelectedElement(1));

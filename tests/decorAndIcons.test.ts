@@ -3,7 +3,9 @@ import { DESIGN_MCP_SERVERS } from "../src/bridge/designMcp.ts";
 import { layoutDeck } from "../src/layout/slideLayout.ts";
 import { buildIconSvg, resolveSemanticIconName } from "../src/library/iconResolver.ts";
 import { parseDeck } from "../src/parser/streamParser.ts";
+import { buildAnatomyShapeSpecs } from "../src/renderer/anatomyOverlay.ts";
 import { buildSlideDecorSvg } from "../src/renderer/designDecor.ts";
+import { buildSingleSlidePptxBase64 } from "../src/renderer/pptxSlideBuilder.ts";
 import { STYLE_PRESETS, resolveStyleConfig } from "../src/themes/designSystems.ts";
 
 function lum(hex: string): number {
@@ -134,10 +136,167 @@ describe("Icons, style-faithful decor SVGs, sharp brutalist geometry & contrast"
     expect(risoSvg!).not.toContain('cx="14"');
   });
 
+  it("emits risograph KPI/callout icons, hero KPI icon, and enforces back/front layer metadata across all 24 presets", () => {
+    const src = [
+      'root = Stack([s1, s2, s3])',
+      's1 = Stack([t1, kpis, c1], "vertical", "Overview", "dark", "ACME Q4")',
+      't1 = Title("Acme Corp Q4 Review", "Quarterly briefing")',
+      'kpis = Stack([m1, m2, m3], "horizontal")',
+      'm1 = Metric("Revenue", "$48.2M", "+18%", "up")',
+      'm2 = Metric("Gross Margin", "46.8%", "+2.1pp", "up")',
+      'm3 = Metric("Retention", "96.4%", "+1.2pp", "up")',
+      'c1 = Callout("All checks passed.", "Live Status", "success")',
+      's2 = Stack([t2, ch2, lc2], "vertical", "Charts", "light", "DATA")',
+      't2 = Title("Order & Trend", "Growth velocity")',
+      'ch2 = BarChart(["Q1", "Q2", "Q3", "Q4"], [12, 18, 25, 31], "Orders", "")',
+      'lc2 = LineChart(["Q1", "Q2", "Q3", "Q4"], [42, 44, 46, 47], "Margin", "%")',
+      's3 = Stack([t3, row3], "vertical", "Pillars", "light", "STRATEGY")',
+      't3 = Title("Strategic Pillars", "Execution focus")',
+      'row3 = Stack([p1, p2], "horizontal")',
+      'p1 = Card("Reliability", "Zero dropped slides.", [], true)',
+      'p2 = Card("Speed", "Batched reads.", [], false)',
+    ].join("\n");
+    const parsed = parseDeck(src);
+    expect(parsed.meta.errors).toEqual([]);
+
+    for (const preset of STYLE_PRESETS) {
+      const style = resolveStyleConfig({ presetId: preset.id });
+      const deck = layoutDeck(parsed.root, style);
+      expect(deck.slides.length).toBe(3);
+
+      for (const slide of deck.slides) {
+        const decor = slide.shapes.find((s) => s.kind === "svg" && s.id.endsWith("-decor-layer"));
+        expect(decor && decor.kind === "svg" ? decor.layer : undefined, `${preset.id} s${slide.index} decor layer`).toBe("back");
+        for (const s of slide.shapes) {
+          expect(s.left).toBeGreaterThanOrEqual(-16);
+          expect(s.top).toBeGreaterThanOrEqual(-16);
+          expect(s.left + s.width).toBeLessThanOrEqual(990);
+          expect(s.top + s.height).toBeLessThanOrEqual(550);
+          if (s.kind === "svg") {
+            expect(s.svg).not.toContain("currentColor");
+            expect(s.svg).not.toContain("<pattern");
+            expect(s.svg).not.toContain("foreignObject");
+            if (/decor-layer|title-emphasis|-rough|-sketch/.test(s.id)) {
+              expect(s.layer, `${preset.id} ${s.id} must be back`).toBe("back");
+            }
+            if (/-icon/.test(s.id)) {
+              expect(s.layer, `${preset.id} ${s.id} must be front`).toBe("front");
+            }
+          }
+        }
+      }
+
+      // Sharp brutalist styles must not emit roundedRect on cards/KPIs/charts
+      if (["burn-the-chat", "retroui-yellow", "retroui-lavender", "boldkit-dot-matrix", "classic-win95"].includes(preset.id)) {
+        for (const slide of deck.slides) {
+          const puffy = slide.shapes.filter(
+            (s) => s.kind === "roundedRect" && /metric|card|callout|barchart|linechart/.test(s.id),
+          );
+          expect(puffy, `${preset.id} had unexpected roundedRect: ${puffy.map((x) => x.id).join(",")}`).toEqual([]);
+        }
+      }
+    }
+
+    // Risograph must emit KPI icons (including Hero KPI) — Callout merges inside Hero card when KPI row has Callout
+    const risoDeck = layoutDeck(parsed.root, resolveStyleConfig({ presetId: "risograph-zine" }));
+    const risoIcons = risoDeck.slides[0].shapes.filter((s) => s.kind === "svg" && s.id.includes("-icon"));
+    expect(risoIcons.length).toBeGreaterThanOrEqual(3);
+    // And Slide 3 Cards must emit chunk/duotone icon medallions + Risograph offset circles
+    const risoCardIcons = risoDeck.slides[2].shapes.filter((s) => s.kind === "svg" && s.id.includes("card-icon"));
+    expect(risoCardIcons.length).toBe(2);
+    expect(risoDeck.slides[2].shapes.some((s) => s.id.includes("card-medallion-bg"))).toBe(true);
+    // Check Risograph callout title contrast on #FAF4E8
+    const risoCalloutTitle = risoDeck.slides[0].shapes.find(
+      (s) => s.kind === "textbox" && s.id.includes("callout-title"),
+    );
+    if (risoCalloutTitle && risoCalloutTitle.kind === "textbox") {
+      expect(contrast(risoCalloutTitle.color, "#FAF4E8")).toBeGreaterThanOrEqual(3.6);
+    }
+  });
+
   it("registers external design MCP servers including neobrutalism and boldkit", () => {
     const ids = DESIGN_MCP_SERVERS.map((s) => s.id);
     expect(ids).toContain("neobrutalism");
     expect(ids).toContain("boldkit");
     expect(ids).toContain("getdesign");
+  });
+
+  it("builds a valid single-slide OOXML .pptx with decor-layer strictly at z=0, embedded SVGs, tables, and notes", () => {
+    const src = [
+      'root = Stack([s1])',
+      's1 = Stack([t1, tbl], "vertical", "Benchmarks", "light", "REGIONAL")',
+      't1 = Title("Regional hub benchmarks", "Q4 sample metrics")',
+      'tbl = Table(["Region", "Margin"], [["North", "49%"], ["West", "47%"]], "Sample")',
+    ].join("\n");
+    const parsed = parseDeck(src);
+    const style = resolveStyleConfig({ presetId: "burn-the-chat" });
+    const deck = layoutDeck(parsed.root, style);
+    const s0 = deck.slides[0];
+
+    const b64 = buildSingleSlidePptxBase64(s0.shapes, s0.backgroundColor, ["Speaker note 1"]);
+    const buf = Buffer.from(b64, "base64");
+    expect(buf.subarray(0, 4).equals(Buffer.from([0x50, 0x4b, 0x03, 0x04]))).toBe(true);
+
+    const files = new Map<string, string>();
+    let off = 0;
+    while (off + 30 <= buf.length && buf.readUInt32LE(off) === 0x04034b50) {
+      const compSize = buf.readUInt32LE(off + 18);
+      const nameLen = buf.readUInt16LE(off + 26);
+      const extraLen = buf.readUInt16LE(off + 28);
+      const name = buf.subarray(off + 30, off + 30 + nameLen).toString("utf8");
+      const dataStart = off + 30 + nameLen + extraLen;
+      files.set(name, buf.subarray(dataStart, dataStart + compSize).toString("utf8"));
+      off = dataStart + compSize;
+    }
+
+    const slideXml = files.get("ppt/slides/slide1.xml") ?? "";
+    expect(slideXml).toContain("decor-layer");
+    expect(slideXml).toContain("<a:tbl>");
+    expect(slideXml).toContain("<asvg:svgBlip");
+    expect(files.has("ppt/media/empty.png")).toBe(true);
+    expect([...files.keys()].some((k) => k.startsWith("ppt/media/svg_") && k.endsWith(".svg"))).toBe(true);
+    expect(files.get("ppt/notesSlides/notesSlide1.xml")).toContain("Speaker note 1");
+
+    const decorPos = slideXml.indexOf("decor-layer");
+    const titlePos = slideXml.indexOf("-title");
+    const tablePos = slideXml.indexOf("<a:tbl>");
+    expect(decorPos).toBeGreaterThan(0);
+    expect(titlePos).toBeGreaterThan(decorPos);
+    expect(tablePos).toBeGreaterThan(decorPos);
+  });
+
+  it("emits tight-bbox loopy-arrow anatomy pins and no-fill highlight rect for the big PowerPoint slide", () => {
+    const src = [
+      'root = Stack([s1])',
+      's1 = Stack([t1, c1], "vertical", "Notes", "light", "NOTES")',
+      't1 = Title("Quarterly highlights", "Subtitle text")',
+      'c1 = Card("Reliability", "Zero dropped slides.", [], true)',
+    ].join("\n");
+    const parsed = parseDeck(src);
+    const style = resolveStyleConfig({ presetId: "burn-the-chat" });
+    const deck = layoutDeck(parsed.root, style);
+    const shapes = buildAnatomyShapeSpecs(deck.slides[0], style, "title");
+
+    expect(shapes.some((s) => s.id.endsWith("-anatomy-ruler"))).toBe(true);
+    const hi = shapes.find((s) => s.id.endsWith("-anatomy-highlight-title"));
+    expect(hi && hi.kind === "rect").toBe(true);
+    if (hi && hi.kind === "rect") {
+      expect(hi.fillColor).toBeUndefined();
+      expect(hi.borderDash).toBe(true);
+    }
+    const pins = shapes.filter((s) => s.kind === "svg" && s.id.includes("-anatomy-pin-"));
+    expect(pins.length).toBe(6);
+    for (const pin of pins) {
+      expect(pin.kind === "svg" && pin.layer).toBe("front");
+      expect(pin.left).toBeGreaterThanOrEqual(0);
+      expect(pin.top).toBeGreaterThanOrEqual(0);
+      expect(pin.left + pin.width).toBeLessThanOrEqual(960);
+      expect(pin.top + pin.height).toBeLessThanOrEqual(540);
+      if (pin.kind === "svg") {
+        expect(pin.svg).not.toContain("<marker");
+        expect(pin.svg).not.toContain("currentColor");
+        expect(pin.svg).toContain("<polygon points=");
+      }
+    }
   });
 });

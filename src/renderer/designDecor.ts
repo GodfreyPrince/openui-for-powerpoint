@@ -234,10 +234,15 @@ export function buildSlideDecorSvg(opts: SlideDecorOptions): string | null {
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${SLIDE_W}" height="${SLIDE_H}" viewBox="0 0 ${SLIDE_W} ${SLIDE_H}">${parts.join("")}</svg>`;
   }
 
-  // 4. Risograph Zine (halftone soy-ink + CMYK crop crosshairs)
+  // 4. Risograph Zine (halftone soy-ink + CMYK crop crosshairs + color swatch registration strip)
   if (comp === "riso-overprint") {
     parts.push(halftoneCornerSvg(SLIDE_W - 28, 34, 8, 5, 11, 3.6, "#FF48B0", 0.34, true, false));
     parts.push(halftoneCornerSvg(28, SLIDE_H - 28, 7, 4, 11, 3.2, "#0078BF", 0.3, false, true));
+    // Soy-ink CMYK registration swatch bar tucked in bottom-center margin
+    const swatches = ["#FF48B0", "#0078BF", "#FFE800", "#1D1B4B"];
+    swatches.forEach((col, i) => {
+      parts.push(`<rect x="${SLIDE_W / 2 - 44 + i * 22}" y="${SLIDE_H - 22}" width="18" height="6" fill="${col}" opacity="0.72"/>`);
+    });
     parts.push(registrationCrosshair(24, 24, "#1D1B4B", 0.55));
     parts.push(registrationCrosshair(SLIDE_W - 24, 24, "#0078BF", 0.55));
     parts.push(registrationCrosshair(24, SLIDE_H - 24, "#FF48B0", 0.55));
@@ -366,4 +371,28 @@ export function buildRoughCardSvg(
     hachureGap: 7,
   });
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${paths}</svg>`;
+}
+
+/**
+ * Generates a hand-drawn Rough.js circular badge or diagonal hachure bar SVG
+ * so Sketchbook slides look genuinely sketched on paper rather than flat boxes.
+ */
+export function buildRoughCircleBadgeSvg(
+  size: number,
+  opts: { stroke: string; fill?: string; roughness?: number; seedKey: string },
+): string {
+  const s = Math.max(20, Math.round(size));
+  const paths = roughEmphasisPaths(
+    "circle",
+    Math.round(s * 0.22),
+    Math.round(s * 0.22),
+    Math.round(s * 0.56),
+    Math.round(s * 0.56),
+    opts.stroke,
+    opts.seedKey,
+  );
+  const bg = opts.fill
+    ? `<circle cx="${s / 2}" cy="${s / 2}" r="${Math.round(s * 0.39)}" fill="${esc(opts.fill)}" opacity="0.88"/>`
+    : "";
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${s}" height="${s}" viewBox="0 0 ${s} ${s}">${bg}${paths}</svg>`;
 }

@@ -45,6 +45,7 @@ export function getSystemPrompt(activeStyle?: StylePreset): string {
       "Rhythmic dark/light pacing: use `theme: \"dark\"` on Slide 1 (Cover) and optionally on a climax insight or chart slide to reset audience attention.",
       "Keep slides breathable inside 960x540pt: crisp readable copy sized to the active style's density. Use nested `Stack([...], \"horizontal\")` for side-by-side Metric ledgers or Cards.",
       "Always pass BOTH `headers` (string array) AND non-empty `rows` (array of string arrays) to every `Table(headers, rows, caption)` call.",
+      "Optional icons: `Metric`, `Card`, `Callout`, and `Button` accept an optional `icon` name (22,887 bundled SVG icons across `chunk-filled`, `lucide`, `tabler`, `ph`, `simple-icons`). When omitted, OpenUI auto-matches semantic icons in the active style's native icon weight.",
       "Output ONLY valid openui-lang statements — start with `@plan: [\"Slide 1 title\", \"Slide 2 title\", ...]` on line 1, then immediately `root = Stack([...])`, emitting each slide's statements in strict sequential order (`s1` + all its children completely before `s2`, `s2` before `s3`, etc.) so Slide 1 renders live while later slides stream. Never wrap output in markdown code fences, and add zero prose before or after.",
     ],
     examples: [

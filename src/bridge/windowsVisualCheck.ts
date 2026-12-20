@@ -36,7 +36,7 @@ export interface VisualCheckResult {
 }
 
 const CHROME_IGNORE_RE =
-  /(footer|folio-bg|vgrid|frame|corner|accent-bar|accent-block|monolith|grid|band|border|panel|rail-div|plate|side|bauhaus-|atelier-|bp-mark|brutal-(ember|bottom-ember|top|mark|dot|star|card|winbar)|acid-br|gum-(pink|top|b1|b2|bolt|card|winbar|dot)|spunk-left|decor-layer|title-emphasis|-rough|-sketch|-icon|-bg$|-shadow)/i;
+  /(footer|folio-bg|vgrid|frame|corner|accent-bar|accent-block|monolith|grid|band|border|panel|rail-div|plate|side|bauhaus-|atelier-|bp-mark|brutal-(ember|bottom-ember|top|mark|dot|star|card|winbar)|acid-br|gum-(pink|top|b1|b2|bolt|card|winbar|dot)|spunk-left|decor-layer|title-emphasis|-rough|-sketch|-icon|-bg$|-shadow|card-medallion|card-winbar|card-wintitle|card-winbtn|card-idx|step-shadow|step-node|step-num|step-sketch|list-icon|anatomy-)/i;
 
 export function auditSlideBoxes(
   slideIndex: number,

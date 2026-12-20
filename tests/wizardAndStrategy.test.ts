@@ -62,7 +62,7 @@ describe("Zero-friction 4-step studio, X-Ray spec, overrides & slide-by-slide st
 
     const labeledSvg = renderSlideSvg(slides[1], { showAnatomy: true, style });
     expect(labeledSvg).toContain('class="anatomy-overlay"');
-    expect(labeledSvg).toContain('marker-end="url(#el-arrow-');
+    expect(labeledSvg).toContain('<polygon points="');
     expect(labeledSvg).toContain('<path d="M ');
     expect(labeledSvg).toContain('data-element="title"');
     expect(labeledSvg).toContain('data-element="subtitle"');

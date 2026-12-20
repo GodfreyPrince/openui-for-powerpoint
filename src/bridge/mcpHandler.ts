@@ -934,10 +934,17 @@ export class BridgeController {
                     ten: EXPLORE_10_STYLE_IDS,
                   },
                   iconLibraries: {
-                    total: 22246,
-                    prefixes: ["lucide", "tabler", "ph", "simple-icons"],
+                    total: 22887,
+                    prefixes: ["chunk-filled", "lucide", "tabler", "ph", "simple-icons"],
+                    stylePacks: {
+                      bold: "chunk-filled (641 heavy solid silhouettes via hugohe3/ppt-master, CC BY 4.0)",
+                      editorialAndSketch: "phosphor-duotone (1,526 layered two-tone icons)",
+                      retroAndHardware: "tabler-filled (1,407 rounded solid icons)",
+                      technicalAndMinimal: "lucide (2,293 crisp outline icons)",
+                      brands: "simple-icons (3,751 brand marks)",
+                    },
                     usage:
-                      "Pass optional icon arg on Metric, Card, Callout, Button (e.g. 'rocket', 'shield-check', 'tabler:flame', 'simple-icons:stripe'). Omitted icons auto-match semantically.",
+                      "Pass optional icon arg on Metric, Card, Callout, Button (e.g. 'rocket', 'chunk-filled:bolt', 'ph:shield-check-duotone', 'simple-icons:stripe'). Omitted icons auto-match semantically using the active style's icon family.",
                   },
                   builtinDecor: {
                     stickers: ["burst", "star", "daisy", "sparkle", "orbit"],

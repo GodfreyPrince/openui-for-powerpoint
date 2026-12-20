@@ -1,7 +1,9 @@
 node_modules/
 dist/
 dist-server/
-public/icons/
+public/icons/*
+!public/icons/chunk-filled.json
+!public/icons/THIRD_PARTY_NOTICES.md
 .env
 .env.*
 *.pem

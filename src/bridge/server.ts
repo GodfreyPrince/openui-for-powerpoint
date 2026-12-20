@@ -564,8 +564,8 @@ async function handleRequest(
     sendJson(res, 200, {
       ok: true,
       servers: DESIGN_MCP_SERVERS,
-      builtinIconCount: 22246,
-      iconLibraries: ["lucide", "tabler", "ph", "simple-icons"],
+      builtinIconCount: 22887,
+      iconLibraries: ["chunk-filled", "lucide", "tabler", "ph", "simple-icons"],
       stickers: ["burst", "star", "daisy", "sparkle", "orbit"],
       nativeShapes: [
         "star4",

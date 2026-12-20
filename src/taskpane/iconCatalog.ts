@@ -1,4 +1,4 @@
-export type IconLibraryId = "lucide" | "tabler" | "ph" | "simple-icons";
+export type IconLibraryId = "chunk-filled" | "lucide" | "tabler" | "ph" | "simple-icons";
 
 interface IconBundle {
   prefix: IconLibraryId;
@@ -18,6 +18,7 @@ export interface IconMatch {
 const cache = new Map<IconLibraryId, IconBundle>();
 
 export const ICON_LIBRARIES: Array<{ id: IconLibraryId; label: string; countLabel: string }> = [
+  { id: "chunk-filled", label: "CHUNK Filled", countLabel: "641" },
   { id: "lucide", label: "Lucide", countLabel: "2,293" },
   { id: "tabler", label: "Tabler", countLabel: "7,041" },
   { id: "ph", label: "Phosphor", countLabel: "9,161" },
@@ -44,7 +45,7 @@ export async function searchIcons(
 ): Promise<IconMatch[]> {
   const q = query.trim().toLowerCase();
   const libs: IconLibraryId[] =
-    library === "all" ? ["lucide", "tabler", "simple-icons"] : [library];
+    library === "all" ? ["chunk-filled", "lucide", "tabler", "simple-icons"] : [library];
 
   const results: IconMatch[] = [];
   for (const libId of libs) {
@@ -69,6 +70,7 @@ export function renderIconSvg(icon: IconMatch, colorHex: string, sizePx = 48): s
   const coloredBody = icon.body.replace(/currentColor/g, colorHex);
   const needsFill =
     icon.library === "simple-icons" ||
+    icon.library === "chunk-filled" ||
     (!coloredBody.includes("stroke=") && !coloredBody.includes("fill="));
   const rootFill = needsFill ? colorHex : "none";
 
