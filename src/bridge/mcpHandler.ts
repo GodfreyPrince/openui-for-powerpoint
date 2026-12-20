@@ -64,6 +64,7 @@ export interface StylePatchPayload {
   customAccent?: string;
   customTitleColor?: string;
   customCardColor?: string;
+  previewInPowerPoint?: boolean;
 }
 
 export interface PromptSubmission {
@@ -200,7 +201,7 @@ const MCP_TOOLS = [
   {
     name: "list_assets",
     description:
-      "Lists all 10 curated design philosophies (with distinct macro-compositions), palettes, typography pairings, and 5/10 exploration style sets.",
+      "Lists all 24 curated design philosophies (with distinct macro-compositions), 37 WCAG AA palettes, 16 typography pairings, 22,887 SVG icons, and 5/10 exploration style sets.",
     inputSchema: {
       type: "object",
       properties: {},
@@ -252,6 +253,11 @@ const MCP_TOOLS = [
         customAccent: { type: "string" },
         customTitleColor: { type: "string" },
         customCardColor: { type: "string" },
+        previewInPowerPoint: {
+          type: "boolean",
+          description:
+            "Set true to immediately replace the active deck with the 4-slide style preview. Default false so set_style -> render_deck never races.",
+        },
       },
     },
   },
@@ -987,13 +993,21 @@ export class BridgeController {
         if (typeof args.customAccent === "string") patch.customAccent = args.customAccent;
         if (typeof args.customTitleColor === "string") patch.customTitleColor = args.customTitleColor;
         if (typeof args.customCardColor === "string") patch.customCardColor = args.customCardColor;
+        if (typeof args.previewInPowerPoint === "boolean") {
+          patch.previewInPowerPoint = args.previewInPowerPoint;
+        }
 
-        this.currentStylePatch = patch.presetId ? patch : { ...this.currentStylePatch, ...patch };
+        const { previewInPowerPoint, ...styleFields } = patch;
+        this.currentStylePatch = styleFields.presetId
+          ? styleFields
+          : { ...this.currentStylePatch, ...styleFields };
         this.currentStyle = resolveStyleConfig(this.currentStylePatch);
 
         this.broadcast({
           type: "style",
-          style: this.currentStylePatch,
+          style: previewInPowerPoint
+            ? { ...this.currentStylePatch, previewInPowerPoint: true }
+            : this.currentStylePatch,
           toolName: "set_style",
           timestamp: Date.now(),
         });

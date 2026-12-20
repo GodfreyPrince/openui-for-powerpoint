@@ -1483,10 +1483,18 @@ function handleBridgeEvent(msg: BridgeEvent): void {
   }
 
   if (msg.type === "style" && msg.style) {
-    if (msg.style.presetId) previewedStyleId = msg.style.presetId;
-    styleOverrides = { ...styleOverrides, ...msg.style };
+    if (msg.style.presetId) {
+      previewedStyleId = msg.style.presetId;
+      styleOverrides = { ...msg.style };
+    } else {
+      styleOverrides = { ...styleOverrides, ...msg.style };
+    }
+    const nextCfg = currentStyleConfig();
+    renderer.setStyle(nextCfg);
     refreshPreviewAll();
-    void pushPreviewSlidesToPowerPoint(currentStyleConfig());
+    if (msg.style.previewInPowerPoint === true) {
+      void pushPreviewSlidesToPowerPoint(nextCfg);
+    }
     return;
   }
 

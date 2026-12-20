@@ -1864,7 +1864,7 @@ function renderNode(
             kind: "svg",
             id: builder.nextId("title-emphasis"),
             left: left - 12,
-            top: markType === "highlight" ? curY - 4 : curY + titleH - 16,
+            top: markType === "highlight" ? curY - 4 : curY + titleH - 22,
             width: markW + 32,
             height: markType === "highlight" ? 56 : 34,
             svg: markSvg,

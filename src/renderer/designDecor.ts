@@ -325,8 +325,8 @@ export function buildSlideDecorSvg(opts: SlideDecorOptions): string | null {
   }
 
   if (comp === "bauhaus-block") {
-    parts.push(`<circle cx="${SLIDE_W - 92}" cy="46" r="14" fill="none" stroke="${pal.accent}" stroke-width="2.5" opacity="0.8"/>`);
-    parts.push(`<circle cx="${SLIDE_W - 92}" cy="46" r="5" fill="${pal.accentBright}" opacity="0.9"/>`);
+    parts.push(`<circle cx="${SLIDE_W - 156}" cy="46" r="14" fill="none" stroke="${pal.accent}" stroke-width="2.5" opacity="0.8"/>`);
+    parts.push(`<circle cx="${SLIDE_W - 156}" cy="46" r="5" fill="${pal.accentBright}" opacity="0.9"/>`);
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${SLIDE_W}" height="${SLIDE_H}" viewBox="0 0 ${SLIDE_W} ${SLIDE_H}">${parts.join("")}</svg>`;
   }
 
