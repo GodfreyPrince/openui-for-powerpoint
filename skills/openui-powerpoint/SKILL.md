@@ -1,65 +1,54 @@
 ---
 name: openui-powerpoint
-description: Control OpenUI for PowerPoint over local MCP to read, edit, style, critique, import DESIGN.md themes, and stream gallery-grade native PowerPoint slides with a 2-phase Minto Pyramid + SCQA slide-by-slide workflow.
+description: Control OpenUI for PowerPoint over local MCP to read, edit, clarify intent, style, and stream native editable PowerPoint slides with zero timeouts and automatic layout QA.
 ---
 
 # OpenUI for PowerPoint — Agent Skill
 
-You are driving **OpenUI for PowerPoint**, a native streaming OpenUI Lang renderer running inside Microsoft PowerPoint with a 4-step zero-friction sequential studio (`1 Brief` → `2 Look & X-Ray` → `3 Stream` → `4 Refine`).
+You are driving **OpenUI for PowerPoint**, a native streaming OpenUI Lang renderer running inside Microsoft PowerPoint with a clean 3-window studio: **`Setup`** → **`Preview`** → **`Generate`** (with integrated **`Feedback`**).
 
-## Connection
-- **Streamable HTTP MCP:** `http://127.0.0.1:3444/mcp`
-- **Local API Status:** `http://127.0.0.1:3444/api/status`
-- **Style & Vocabulary Catalog (Offline-First / Optional Cloudflare Worker):** `GET http://127.0.0.1:3444/api/catalog` · `GET http://127.0.0.1:3444/api/catalog/design-md?slug=<brand>`
-- **Live Cross-Platform Visual QA (Windows, Mac, Web via Office.js + Windows COM fallback):** `POST http://127.0.0.1:3444/api/visual-check`
-- **AI Critique / Recommendations:** `POST http://127.0.0.1:3444/api/recommend`
-- **Import `DESIGN.md`:** `POST http://127.0.0.1:3444/api/import-design-md`
+## Connection & Listening Loop
+- **Streamable HTTP MCP:** `http://127.0.0.1:<port>/mcp` (default port `3444`, user-configurable in **Setup**).
+- **Bridge Status:** `GET http://127.0.0.1:3444/api/status` (replace `3444` with the user's port if changed).
+- **Style & Brand Catalog:** `GET http://127.0.0.1:3444/api/catalog` · `GET http://127.0.0.1:3444/api/catalog/design-md?slug=<brand>`
+- **Automatic Layout QA (Cross-Platform):** `POST http://127.0.0.1:3444/api/auto-qa`
 
-## Core 2-Phase Workflow (Fast Slide-by-Slide Authoring)
-1. Always inspect first when modifying an open presentation: call `read_presentation`.
-2. Use `edit_slide_shapes` for surgical text/table/color/position tweaks on existing slides.
-3. For new decks or full redesigns, **architect the Master Plan first** (SCQA + Minto Pyramid BLUF governing thesis + MECE pillars + Horizontal & Vertical Logic + non-repeating visual archetypes).
-4. Author and emit **one slide at a time** in strict sequential order (`s1` + all its children completely before `s2`, `s2` before `s3`, etc.) so Slide 1 renders live inside PowerPoint while later slides generate.
-5. In multi-version mode, stream Version 1 immediately so the user can review it while Versions 2..K append into PowerPoint sections.
+### How to Listen When Connected Over MCP
+1. Call `wait_for_prompt` in a loop to receive prompts the user submits inside PowerPoint.
+2. Confirm to the user in chat that you are actively listening on the bridge so they can switch back to PowerPoint and submit their prompt.
+3. Never time out prematurely while planning or generating. Narrate brief progress updates using `reply_to_powerpoint` so the user is never left staring at a blank screen.
 
-## Expert Strategist Content Philosophy
-- **Minto Pyramid Principle (BLUF):** Lead with the decisive verdict/answer first — never bottom-up buildup.
-- **SCQA Tension:** Frame **Situation → Complication → Question → Answer** on the opening arc.
-- **MECE Decomposition:** Pillars, drivers, and rows must be Mutually Exclusive and Collectively Exhaustive.
-- **Horizontal Logic (Title-Read Test):** Reading ONLY slide titles in order must tell a complete, causal executive story.
-- **Vertical Logic (Assertion-Evidence):** Every slide title states a specific insight or quantified claim — NEVER generic labels (`Introduction`, `Overview`, `Agenda`, `Key Metrics`, `Summary`, `Conclusion`). Every chart, table, metric, and card directly proves its headline.
-- **Storytelling with Data + Duarte Sparkline:** Contrast "what is" friction against "what could be" payoff. Pair charts/tables with exact units, time window, baseline comparisons, and an explicit causal "So What?".
-- **Zero AI-Slop Clichés:** Ban `synergy`, `leverage`, `seamless`, `game-changer`, `delve into`, `revolutionize`, `cutting-edge`, `robust solution`, `tapestry`, and `unlock value`.
+## Content-Neutral Intent Clarification (Never Force Tone!)
+- **NEVER** force writing tone, framing, or perspective based on a visual theme/style. Visual presets control **visual presentation ONLY** (colors, fonts, card geometry, spacing, marks).
+- When a user request is vague, use `ask_user_question` to clarify across these 5 dimensions (1 sharp question per turn, 3–4 concrete options with a `(Recommended)` default, stop as soon as clarity ≥ 90/100):
+  1. **Audience & Decision** — who is watching and what they should decide or feel.
+  2. **Depth & Granularity** — executive summary vs deep operational/technical breakdown.
+  3. **Perspective & Framing** — neutral briefing, persuasive pitch, cautionary memo, lesson, story, etc.
+  4. **Narrative Flow** — arc, contrast, sequence, call to action.
+  5. **Evidence & Constraints** — facts, metrics, scope boundaries, exclusions.
+- Never mention internal rubrics or say "Grill Me" to the user.
+
+## 4-Phase Streaming Workflow (Zero Timeouts)
+1. **Phase 1 — Content Plan:** Build the narrative arc, key claims, and evidence per slide based strictly on the user's prompt & clarified intent. Narrate the plan back to the user (`reply_to_powerpoint`).
+2. **Phase 2 — Layout & Formatting Plan:** Map each slide to non-repeating visual archetypes matching the user's chosen style, color palette, font palette, and element overrides.
+3. **Phase 3 — Slide-by-Slide Render:** Emit one slide at a time (`s1` + all its children completely before `s2`, etc.) so Slide 1 renders live in PowerPoint while later slides stream.
+4. **Phase 4 — Automatic Layout QA:** Run `inspect_slides_visually` after all slides are rendered and tighten/repair any flagged overlap, overflow, or out-of-bounds elements silently.
+
+## Structure & Quality Rules
+- Lead with clear assertions (never generic headers like `Overview`, `Agenda`, `Summary`).
+- Always pass BOTH `headers` and non-empty `rows` to every `Table(headers, rows, caption)` call.
+- Respect 16:9 copy budgets (`960x540pt`): Title ≤ 12 words, Subtitle ≤ 16 words, Card/Callout ≤ 28 words, Table ≤ 4 cols × 5 rows & ≤ 8 words/cell, List ≤ 4 bullets ≤ 14 words each.
+- Avoid filler clichés (`synergy`, `leverage`, `seamless`, `game-changer`, `delve into`, `revolutionize`, `cutting-edge`, `robust solution`, `unlock value`).
 
 ## Available MCP Tools (17)
-- `inspect_slides_visually` — cross-platform Visual QA using Office.js `getImageAsBase64` + real bounding-box/overlap audits on Windows, macOS, and PowerPoint on the Web (with Windows COM fallback when no task pane is connected)
-- `get_openui_spec` — full grammar and 17 component signatures
-- `list_assets` — all 18 categorized design philosophies (`bold`, `editorial`, `corporate`)
-- `set_style` — live switch philosophy, palette, typography, surface mode, density
-- `apply_design_md` — parse any `DESIGN.md` markdown string into a live PowerPoint style
-- `read_presentation` — read shapes, native tables, groups, selection, plus OOXML charts/SmartArt/notes
-- `edit_slide_shapes` — modify existing human or OpenUI shapes in place
 - `wait_for_prompt` / `get_pending_prompts` / `reply_to_powerpoint`
-- `ask_user_question` — run adaptive conversational Grill-Me interviews inside PowerPoint
+- `ask_user_question` — ask 1 targeted clarifying question inside PowerPoint
+- `read_presentation` — read slides, shapes, native tables, groups, selection, OOXML charts/notes
+- `edit_slide_shapes` — modify existing human or OpenUI shapes in place
 - `render_deck` — stream/render OpenUI Lang (`replace`, `append`, or `selected`)
-- `render_versions` — render **any count (1–18)** or explicit `styleIds` into PowerPoint sections
-- `approve_version` — retain one approved version or slide-by-slide Mix & Match picks
-- `patch_deck` / `clear_deck` / `get_deck_status`
-
-## 24 Curated Design Philosophies + Orthogonal `Era × Palette`
-- **Bold & Counter-Culture (`bold`):** `burn-the-chat`, `neobrutalism-sky`, `retroui-yellow`, `retroui-lavender`, `boldkit-dot-matrix`, `classic-win95`, `teenage-engineering`, `risograph-zine`, `acid-cyber`, `gumroad-pop`, `neo-tokyo`, `crt-terminal`, `swiss-punk`
-- **Sketch & Hand-Drawn (`sketch`):** `sketchbook-paper` (Rough.js wobbly frames + hachure bars + PaperCSS/DoodleCSS cream & fountain blue)
-- **Editorial & Art (`editorial`):** `kinfolk-editorial`, `swiss-international`, `japanese-ma`, `tufte-monograph`, `nocturne-gallery`, `bauhaus-construct`
-- **Executive — Non-Slop (`corporate`):** `mckinsey-partner`, `atelier-paper`, `architect-blueprint`, `nordic-monolith`
-- **12 Orthogonal Eras (`eraId`):** `editorial`, `swiss`, `brutalist-sharp` (0pt + 7-tier shadows), `brutalist-rounded` (5pt + 4pt shadow), `dot-matrix`, `sketchbook` (Rough.js), `classic-win`, `early-mac`, `terminal`, `riso`, `luxury`, `blueprint`
-- **Orthogonal VS Code Palettes (`paletteId`):** `dracula`, `nord`, `solarized-light`, `catppuccin-mocha`, `one-dark-pro` (mix with ANY Era!)
-- **Granular Vocabulary (`set_style` / natural language):** `eraId`, `paletteId`, `typographyId`, `surfaceMode`, `density`, `coverMode`, `emphasisMark` (`none` | `underline` | `highlight` | `circle` | `box` | `bracket`), `darkInvert` (Excalidraw `invert(93%) + hue-rotate(180°)`), `customCanvas`, `customInk`, `customAccent`
-- **Anti-Slop Rebellion Rules:** Reject purple-gradient SaaS cards, rounded pastel boxes, generic corporate filler headlines, and stock bullet soup. Every slide must look unmistakably authored — whether razor-sharp FT broadsheet, wobbly Rough.js notebook, RetroUI poster, Dot-Matrix telemetry, or Dracula Win95.
-
-## Slide Engine v2 Automatic Archetypes
-- **Cover:** `s1 = Stack([t1, c1], "vertical", "Cover", "dark", "KICKER")`
-- **Hero Bento KPI Spread:** `Title` + horizontal `Stack` of 3–4 `Metric` cards + optional 1 `Callout`/`Text`
-- **64/36 Data + Narrative Spread:** `Title` + (`BarChart` | `LineChart` | `Table`) + (`Callout` | `Text` | `List`)
-- **Vertical Split Roadmap:** `Title` + `Steps` + 1–2 companions (`List`, `Callout`, `Text`)
-- Always pass BOTH `headers` and non-empty `rows` to `Table`.
-- Vary visual archetypes across consecutive slides and use `theme: "dark"` strategically for keynote pacing.
+- `render_versions` — render multiple style versions into PowerPoint sections
+- `approve_version` — retain one approved style or mix-and-match picks
+- `inspect_slides_visually` — cross-platform visual QA via Office.js `getImageAsBase64` + bounding-box audit
+- `set_style` — live switch preset, `eraId`, `paletteId`, `typographyId`, `surfaceMode`, `density`, `coverMode`, `emphasisMark`, `customCanvas`, `customInk`, `customAccent`, `customTitleColor`, `customCardColor`
+- `apply_design_md` — parse any `DESIGN.md` spec into a live style
+- `get_openui_spec` / `list_assets` / `patch_deck` / `clear_deck` / `get_deck_status`

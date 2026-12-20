@@ -61,6 +61,8 @@ export interface StylePatchPayload {
   customCanvas?: string;
   customInk?: string;
   customAccent?: string;
+  customTitleColor?: string;
+  customCardColor?: string;
 }
 
 export interface PromptSubmission {
@@ -247,6 +249,8 @@ const MCP_TOOLS = [
         customCanvas: { type: "string" },
         customInk: { type: "string" },
         customAccent: { type: "string" },
+        customTitleColor: { type: "string" },
+        customCardColor: { type: "string" },
       },
     },
   },
@@ -952,6 +956,8 @@ export class BridgeController {
         if (typeof args.customCanvas === "string") patch.customCanvas = args.customCanvas;
         if (typeof args.customInk === "string") patch.customInk = args.customInk;
         if (typeof args.customAccent === "string") patch.customAccent = args.customAccent;
+        if (typeof args.customTitleColor === "string") patch.customTitleColor = args.customTitleColor;
+        if (typeof args.customCardColor === "string") patch.customCardColor = args.customCardColor;
 
         this.currentStylePatch = patch.presetId ? patch : { ...this.currentStylePatch, ...patch };
         this.currentStyle = resolveStyleConfig(this.currentStylePatch);

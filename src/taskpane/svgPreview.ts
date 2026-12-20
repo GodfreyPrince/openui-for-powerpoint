@@ -11,7 +11,7 @@ import {
   roughRectPaths,
 } from "../renderer/sketchSvg.ts";
 import { resolveEra, type DeckStyleConfig, type EraTokens } from "../themes/designSystems.ts";
-import { resolveStyleSpacing } from "../themes/styleSpec.ts";
+import { resolveStyleSpacing, type PreviewElementId } from "../themes/styleSpec.ts";
 
 function esc(str: string): string {
   return str
@@ -262,6 +262,7 @@ function renderShapeSvg(
 }
 
 interface AnatomyPin {
+  elementId: PreviewElementId;
   tx: number;
   ty: number;
   label: string;
@@ -298,38 +299,51 @@ function geometrySummary(style: DeckStyleConfig): string {
   }
 }
 
-function renderAnatomyOverlay(slide: SlidePlan, style: DeckStyleConfig): string {
+function loopyArrowPath(
+  ax: number,
+  ay: number,
+  tx: number,
+  ty: number,
+  side: "left" | "right",
+): string {
+  const dx = tx - ax;
+  const dy = ty - ay;
+  const arcSign = side === "left" ? -1 : 1;
+  const loopLift = Math.max(24, Math.min(54, Math.abs(dy) * 0.45 + 22));
+  const c1x = Math.round(ax + dx * 0.25 + arcSign * 26);
+  const c1y = Math.round(ay - loopLift);
+  const c2x = Math.round(tx - dx * 0.22 - arcSign * 14);
+  const c2y = Math.round(ty + (dy >= 0 ? -loopLift * 0.7 : loopLift * 0.7));
+  return `M ${ax} ${ay} C ${c1x} ${c1y}, ${c2x} ${c2y}, ${tx} ${ty}`;
+}
+
+function renderAnatomyOverlay(
+  slide: SlidePlan,
+  style: DeckStyleConfig,
+  selectedElement?: PreviewElementId,
+): string {
   const spacing = resolveStyleSpacing(style);
   const pins: AnatomyPin[] = [];
 
-  // Visual left-margin ruler bracket
+  // Left-margin guide strip
   const ruler = `<g class="anatomy-ruler" pointer-events="none">
-    <rect x="0" y="0" width="${spacing.marginX}" height="${SLIDE_HEIGHT}" fill="#FF4D1C" fill-opacity="0.11" />
-    <line x1="${spacing.marginX}" y1="0" x2="${spacing.marginX}" y2="${SLIDE_HEIGHT}" stroke="#FF4D1C" stroke-width="1.5" stroke-dasharray="4,4" />
-    <line x1="6" y1="220" x2="${spacing.marginX}" y2="220" stroke="#FF4D1C" stroke-width="2" />
+    <rect x="0" y="0" width="${spacing.marginX}" height="${SLIDE_HEIGHT}" fill="#E04819" fill-opacity="0.10" />
+    <line x1="${spacing.marginX}" y1="0" x2="${spacing.marginX}" y2="${SLIDE_HEIGHT}" stroke="#E04819" stroke-width="1.5" stroke-dasharray="4,4" />
+    <line x1="6" y1="220" x2="${spacing.marginX}" y2="220" stroke="#E04819" stroke-width="2" />
   </g>`;
 
-  // 01 WHITESPACE / MARGINS
+  // 1. Margin & Slide Background
   pins.push({
+    elementId: "margin",
     tx: Math.max(10, Math.round(spacing.marginX * 0.5)),
     ty: 220,
-    label: `01 WHITESPACE ${spacing.marginX}pt · ${style.density.toUpperCase()}`,
-    tweakPrompt: "Make whitespace ",
-    preferY: 206,
+    label: `Footer & Margin · ${spacing.marginX}pt ${style.density}`,
+    tweakPrompt: "Make margins and whitespace ",
+    preferY: 204,
     preferSide: "left",
   });
 
-  // 02 CANVAS & POLARITY
-  pins.push({
-    tx: Math.max(24, spacing.marginX + 12),
-    ty: 24,
-    label: `02 CANVAS ${slide.backgroundColor} · ${style.coverMode.toUpperCase()}`,
-    tweakPrompt: "Change canvas background to ",
-    preferY: 14,
-    preferSide: "left",
-  });
-
-  // 03 HEADING FONT
+  // 2. Title Text
   const headingShape =
     slide.shapes.find((s) => s.kind === "textbox" && s.id.includes("title")) ??
     [...slide.shapes]
@@ -338,16 +352,17 @@ function renderAnatomyOverlay(slide: SlidePlan, style: DeckStyleConfig): string 
   if (headingShape) {
     const hSize = headingShape.kind === "textbox" ? Math.round(headingShape.fontSize) : 28;
     pins.push({
-      tx: Math.min(SLIDE_WIDTH - 24, Math.round(headingShape.left + headingShape.width * 0.78)),
-      ty: Math.max(24, Math.round(headingShape.top + 14)),
-      label: `03 HEADING ${style.typography.headingFont} ${hSize}pt`,
-      tweakPrompt: "Change heading font to ",
-      preferY: Math.max(54, Math.round(headingShape.top - 12)),
+      elementId: "title",
+      tx: Math.min(SLIDE_WIDTH - 24, Math.round(headingShape.left + headingShape.width * 0.72)),
+      ty: Math.max(28, Math.round(headingShape.top + 18)),
+      label: `Title Text · ${style.typography.headingFont} ${hSize}pt`,
+      tweakPrompt: "Change title text font to ",
+      preferY: Math.max(18, Math.round(headingShape.top - 20)),
       preferSide: "right",
     });
   }
 
-  // 04 BODY / MONO TYPOGRAPHY
+  // 3. Subtitle & Body
   const bodyShape =
     slide.shapes.find(
       (s) =>
@@ -356,16 +371,17 @@ function renderAnatomyOverlay(slide: SlidePlan, style: DeckStyleConfig): string 
     ) ?? headingShape;
   if (bodyShape) {
     pins.push({
-      tx: Math.min(SLIDE_WIDTH - 32, Math.round(bodyShape.left + bodyShape.width * 0.35)),
+      elementId: "subtitle",
+      tx: Math.min(SLIDE_WIDTH - 32, Math.round(bodyShape.left + bodyShape.width * 0.32)),
       ty: Math.min(SLIDE_HEIGHT - 60, Math.round(bodyShape.top + Math.min(18, bodyShape.height * 0.5))),
-      label: `04 BODY ${style.typography.bodyFont} / ${style.typography.monoFont}`,
-      tweakPrompt: "Change typography to ",
-      preferY: Math.min(SLIDE_HEIGHT - 120, Math.round(bodyShape.top + 38)),
+      label: `Subtitle & Body · ${style.typography.bodyFont}`,
+      tweakPrompt: "Change subtitle and body text to ",
+      preferY: Math.min(SLIDE_HEIGHT - 126, Math.round(bodyShape.top + 48)),
       preferSide: "right",
     });
   }
 
-  // 05 SURFACE & SHADOW
+  // 4. Surface Card
   const surfaceShape = slide.shapes.find(
     (s) =>
       s.id.includes("metric-bg") ||
@@ -375,96 +391,125 @@ function renderAnatomyOverlay(slide: SlidePlan, style: DeckStyleConfig): string 
   );
   if (surfaceShape) {
     pins.push({
-      tx: Math.round(surfaceShape.left + Math.min(surfaceShape.width * 0.5, 110)),
+      elementId: "surface",
+      tx: Math.round(surfaceShape.left + Math.min(surfaceShape.width * 0.48, 120)),
       ty: Math.round(surfaceShape.top + Math.min(surfaceShape.height * 0.5, 68)),
-      label: `05 SURFACE ${geometrySummary(style)}`,
-      tweakPrompt: "Change card surface to ",
-      preferY: Math.min(SLIDE_HEIGHT - 90, Math.round(surfaceShape.top + surfaceShape.height * 0.62)),
+      label: `Surface Card · ${geometrySummary(style)}`,
+      tweakPrompt: "Change surface cards and borders to ",
+      preferY: Math.min(SLIDE_HEIGHT - 90, Math.round(surfaceShape.top + surfaceShape.height * 0.65)),
       preferSide: "left",
     });
   } else {
     pins.push({
-      tx: Math.round(SLIDE_WIDTH * 0.32),
-      ty: 340,
-      label: `05 SURFACE ${geometrySummary(style)}`,
-      tweakPrompt: "Change card surface to ",
-      preferY: 328,
+      elementId: "surface",
+      tx: Math.round(SLIDE_WIDTH * 0.3),
+      ty: 342,
+      label: `Surface Card · ${geometrySummary(style)}`,
+      tweakPrompt: "Change surface cards and borders to ",
+      preferY: 326,
       preferSide: "left",
     });
   }
 
-  // 06 ACCENT / CHART / TABLE
+  // 5. Accent Bar / Title Mark
+  const accentShape =
+    slide.shapes.find((s) => s.id.includes("accent") || s.id.includes("bar-0") || s.id.includes("kicker")) ??
+    slide.shapes[0];
+  if (accentShape) {
+    const markNote =
+      style.emphasisMark && style.emphasisMark !== "none" ? ` · ${style.emphasisMark}` : "";
+    pins.push({
+      elementId: "accent",
+      tx: Math.max(24, Math.min(SLIDE_WIDTH - 24, Math.round(accentShape.left + 20))),
+      ty: Math.max(24, Math.min(SLIDE_HEIGHT - 24, Math.round(accentShape.top + 8))),
+      label: `Accent Bar · ${style.palette.accent}${markNote}`,
+      tweakPrompt: "Change accent bar color to ",
+      preferY: 22,
+      preferSide: "left",
+    });
+  }
+
+  // 6. Chart / Table
   const tableShape = slide.shapes.find((s) => s.kind === "table");
   const barShape = slide.shapes.find((s) => s.id.includes("bar-fill-"));
   if (tableShape) {
     const ruleLabel = tableShape.tableStyle?.minimalRules ? "Hairline rules" : "Bordered matrix";
     pins.push({
-      tx: Math.round(tableShape.left + tableShape.width * 0.65),
-      ty: Math.round(tableShape.top + 28),
-      label: `06 TABLE ${ruleLabel} · ${style.palette.accent}`,
-      tweakPrompt: "Change accent color to ",
+      elementId: "chart",
+      tx: Math.round(tableShape.left + tableShape.width * 0.62),
+      ty: Math.round(tableShape.top + 30),
+      label: `Data Table · ${ruleLabel}`,
+      tweakPrompt: "Change chart and table style to ",
       preferY: SLIDE_HEIGHT - 44,
       preferSide: "right",
     });
   } else if (barShape) {
     pins.push({
+      elementId: "chart",
       tx: Math.round(barShape.left + barShape.width / 2),
-      ty: Math.round(barShape.top + 12),
-      label: `06 CHART ${style.palette.accent} vs ${style.palette.chartMuted}`,
-      tweakPrompt: "Change chart accent color to ",
+      ty: Math.round(barShape.top + 14),
+      label: `Data Chart · ${style.palette.accent}`,
+      tweakPrompt: "Change chart and table colors to ",
       preferY: SLIDE_HEIGHT - 44,
       preferSide: "right",
     });
   } else {
     pins.push({
+      elementId: "chart",
       tx: Math.min(SLIDE_WIDTH - 40, SLIDE_WIDTH - spacing.marginX - 24),
       ty: SLIDE_HEIGHT - 36,
-      label: `06 ACCENT ${style.palette.accent}`,
-      tweakPrompt: "Change accent color to ",
+      label: `Chart & Table · ${style.palette.accent}`,
+      tweakPrompt: "Change chart and table accent to ",
       preferY: SLIDE_HEIGHT - 44,
       preferSide: "right",
     });
   }
 
   const placedBoxes: Array<{ x: number; y: number; w: number; h: number }> = [];
-  const pillH = 24;
+  const pillH = 26;
   const elements: string[] = [];
 
   for (const pin of pins) {
-    const pillW = Math.min(SLIDE_WIDTH - 28, Math.max(176, pin.label.length * 6.9 + 22));
+    const isSelected = selectedElement === pin.elementId;
+    const pillW = Math.min(SLIDE_WIDTH - 28, Math.max(176, pin.label.length * 6.8 + 26));
     const rawX =
       pin.preferSide === "left"
-        ? Math.max(12, Math.min(pin.tx + 22, SLIDE_WIDTH - pillW - 12))
-        : Math.max(12, Math.min(pin.tx - pillW - 16, SLIDE_WIDTH - pillW - 12));
-    let pillY = Math.max(10, Math.min(pin.preferY, SLIDE_HEIGHT - pillH - 10));
+        ? Math.max(14, Math.min(pin.tx + 28, SLIDE_WIDTH - pillW - 14))
+        : Math.max(14, Math.min(pin.tx - pillW - 22, SLIDE_WIDTH - pillW - 14));
+    let pillY = Math.max(12, Math.min(pin.preferY, SLIDE_HEIGHT - pillH - 12));
 
-    for (let attempt = 0; attempt < 10; attempt++) {
+    for (let attempt = 0; attempt < 12; attempt++) {
       const collides = placedBoxes.some(
         (b) =>
           rawX < b.x + b.w + 8 &&
           rawX + pillW + 8 > b.x &&
-          pillY < b.y + b.h + 6 &&
-          pillY + pillH + 6 > b.y,
+          pillY < b.y + b.h + 8 &&
+          pillY + pillH + 8 > b.y,
       );
       if (!collides) break;
       pillY =
-        pillY + pillH + 8 <= SLIDE_HEIGHT - pillH - 10
-          ? pillY + pillH + 8
-          : Math.max(10, pillY - pillH - 8);
+        pillY + pillH + 10 <= SLIDE_HEIGHT - pillH - 12
+          ? pillY + pillH + 10
+          : Math.max(12, pillY - pillH - 10);
     }
     placedBoxes.push({ x: rawX, y: pillY, w: pillW, h: pillH });
 
     const anchorX = pin.preferSide === "left" ? rawX : rawX + pillW;
     const anchorY = pillY + pillH / 2;
+    const strokeCol = isSelected ? "#FFC531" : "#E04819";
+    const pillBg = isSelected ? "#E04819" : "#181615";
+    const pillStroke = isSelected ? "#FFC531" : "#FAF8F5";
+    const pillText = isSelected ? "#FFFFFF" : "#FAF8F5";
+    const d = loopyArrowPath(anchorX, anchorY, pin.tx, pin.ty, pin.preferSide);
 
     elements.push(
-      `<g class="anatomy-pin" data-tweak="${esc(pin.tweakPrompt)}" style="cursor:pointer">`,
-      `<title>Click to tweak: ${esc(pin.label)}</title>`,
-      `<polyline points="${pin.tx},${pin.ty} ${pin.tx},${anchorY} ${anchorX},${anchorY}" fill="none" stroke="#FF4D1C" stroke-width="2" stroke-dasharray="5,3" />`,
-      `<circle cx="${pin.tx}" cy="${pin.ty}" r="6" fill="#FF4D1C" stroke="#FFF3E1" stroke-width="2" />`,
-      `<rect x="${rawX + 3}" y="${pillY + 3}" width="${pillW}" height="${pillH}" rx="5" fill="#140D0A" fill-opacity="0.45" />`,
-      `<rect x="${rawX}" y="${pillY}" width="${pillW}" height="${pillH}" rx="5" fill="#140D0A" stroke="#FFC531" stroke-width="2" />`,
-      `<text x="${rawX + 10}" y="${pillY + 16}" font-family="JetBrains Mono, Consolas, monospace" font-size="10" font-weight="700" fill="#FFF3E1">${esc(pin.label)}</text>`,
+      `<g class="anatomy-pin${isSelected ? " selected" : ""}" data-element="${pin.elementId}" data-tweak="${esc(pin.tweakPrompt)}" style="cursor:pointer">`,
+      `<title>Click to select &amp; tune: ${esc(pin.label)}</title>`,
+      `<path d="${d}" fill="none" stroke="${strokeCol}" stroke-width="${isSelected ? 3 : 2.2}" stroke-linecap="round" marker-end="url(#el-arrow-${isSelected ? "sel" : "def"})" />`,
+      `<circle cx="${pin.tx}" cy="${pin.ty}" r="${isSelected ? 6.5 : 4.5}" fill="${strokeCol}" stroke="#FFFFFF" stroke-width="2" />`,
+      `<rect x="${rawX + 2}" y="${pillY + 2}" width="${pillW}" height="${pillH}" rx="13" fill="#181615" fill-opacity="0.28" />`,
+      `<rect x="${rawX}" y="${pillY}" width="${pillW}" height="${pillH}" rx="13" fill="${pillBg}" stroke="${pillStroke}" stroke-width="${isSelected ? 2.5 : 1.5}" />`,
+      `<text x="${rawX + 12}" y="${pillY + 17}" font-family="Segoe UI, system-ui, sans-serif" font-size="11" font-weight="700" fill="${pillText}">${esc(pin.label)}</text>`,
       `</g>`,
     );
   }
@@ -526,7 +571,11 @@ function renderEmphasisMark(slide: SlidePlan, style: DeckStyleConfig): string {
 
 export function renderSlideSvg(
   slide: SlidePlan,
-  options?: { showAnatomy?: boolean; style?: DeckStyleConfig },
+  options?: {
+    showAnatomy?: boolean;
+    style?: DeckStyleConfig;
+    selectedElement?: PreviewElementId;
+  },
 ): string {
   const era = options?.style ? resolveEra(options.style) : undefined;
   const ctx =
@@ -535,14 +584,29 @@ export function renderSlideSvg(
       : undefined;
   const pattern =
     options?.style && era ? renderEraPattern(era, options.style) : { defs: "", layer: "" };
+  const arrowDefs = options?.showAnatomy
+    ? `<marker id="el-arrow-def" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#E04819" /></marker><marker id="el-arrow-sel" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#FFC531" /></marker>`
+    : "";
+  const allDefs = `${pattern.defs}${arrowDefs}`;
   const emphasis = options?.style ? renderEmphasisMark(slide, options.style) : "";
-  const inner = slide.shapes.map((s) => renderShapeSvg(s, ctx)).join("");
+  const inner = slide.shapes
+    .map((s) => {
+      if (
+        options?.style?.customTitleColor &&
+        s.kind === "textbox" &&
+        s.id.includes("title")
+      ) {
+        return renderShapeSvg({ ...s, color: options.style.customTitleColor }, ctx);
+      }
+      return renderShapeSvg(s, ctx);
+    })
+    .join("");
   const overlay =
     options?.showAnatomy && options.style
-      ? renderAnatomyOverlay(slide, options.style)
+      ? renderAnatomyOverlay(slide, options.style, options.selectedElement)
       : "";
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${SLIDE_WIDTH} ${SLIDE_HEIGHT}" role="img" aria-label="Slide ${slide.index + 1}">
-  ${pattern.defs ? `<defs>${pattern.defs}</defs>` : ""}
+  ${allDefs ? `<defs>${allDefs}</defs>` : ""}
   <rect x="0" y="0" width="${SLIDE_WIDTH}" height="${SLIDE_HEIGHT}" fill="${slide.backgroundColor}" />
   ${pattern.layer}
   ${emphasis}

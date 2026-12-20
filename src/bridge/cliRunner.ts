@@ -1284,26 +1284,101 @@ async function runLmStudioChat(
   }
 }
 
-function normalizeChatCompletionsUrl(baseUrl: string): string {
-  const clean = baseUrl.trim().replace(/\/+$/, "");
-  if (/\/chat\/completions$/i.test(clean)) return clean;
-  return `${clean}/chat/completions`;
+export type ApiFormat = "chat_completions" | "responses" | "anthropic";
+
+export function buildApiRequestSpec(
+  format: ApiFormat,
+  baseUrl: string,
+  apiKey: string,
+  model: string,
+  fullPrompt: string,
+): { url: string; headers: Record<string, string>; body: Record<string, unknown> } {
+  const clean = baseUrl
+    .trim()
+    .replace(/\/+$/, "")
+    .replace(/\/(chat\/completions|responses|messages)$/i, "");
+  const key = apiKey.trim();
+
+  if (format === "responses") {
+    return {
+      url: `${clean}/responses`,
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "text/event-stream, application/json",
+        ...(key ? { Authorization: `Bearer ${key}` } : {}),
+      },
+      body: {
+        model: model.trim(),
+        stream: true,
+        input: fullPrompt,
+      },
+    };
+  }
+
+  if (format === "anthropic") {
+    return {
+      url: clean.endsWith("/v1") ? `${clean}/messages` : `${clean}/v1/messages`,
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "text/event-stream, application/json",
+        "anthropic-version": "2023-06-01",
+        ...(key ? { "x-api-key": key } : {}),
+      },
+      body: {
+        model: model.trim(),
+        max_tokens: 4096,
+        stream: true,
+        messages: [{ role: "user", content: fullPrompt }],
+      },
+    };
+  }
+
+  return {
+    url: `${clean}/chat/completions`,
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "text/event-stream, application/json",
+      ...(key ? { Authorization: `Bearer ${key}` } : {}),
+    },
+    body: {
+      model: model.trim(),
+      stream: true,
+      messages: [{ role: "user", content: fullPrompt }],
+    },
+  };
 }
 
 export async function listRemoteApiModels(
   baseUrl: string,
   apiKey: string,
+  apiFormat: ApiFormat = "chat_completions",
 ): Promise<string[]> {
-  const cleanBase = baseUrl.trim().replace(/\/+$/, "").replace(/\/chat\/completions$/i, "");
+  const cleanBase = baseUrl
+    .trim()
+    .replace(/\/+$/, "")
+    .replace(/\/(chat\/completions|responses|messages)$/i, "");
   if (!cleanBase) throw new Error("Enter an API Base URL first.");
+  const modelsUrl =
+    apiFormat === "anthropic"
+      ? cleanBase.endsWith("/v1")
+        ? `${cleanBase}/models`
+        : `${cleanBase}/v1/models`
+      : `${cleanBase}/models`;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 8000);
   try {
-    const resp = await fetch(`${cleanBase}/models`, {
-      headers: {
-        ...(apiKey.trim() ? { Authorization: `Bearer ${apiKey.trim()}` } : {}),
-        Accept: "application/json",
-      },
+    const resp = await fetch(modelsUrl, {
+      headers:
+        apiFormat === "anthropic"
+          ? {
+              ...(apiKey.trim() ? { "x-api-key": apiKey.trim() } : {}),
+              "anthropic-version": "2023-06-01",
+              Accept: "application/json",
+            }
+          : {
+              ...(apiKey.trim() ? { Authorization: `Bearer ${apiKey.trim()}` } : {}),
+              Accept: "application/json",
+            },
       signal: controller.signal,
     });
     if (!resp.ok) {
@@ -1319,21 +1394,47 @@ export async function listRemoteApiModels(
   }
 }
 
+export async function testCustomCliCommand(commandLine: string): Promise<{ ok: boolean; output: string }> {
+  const { command, args } = splitCommandString(commandLine.trim());
+  if (!command) {
+    return { ok: false, output: "Enter a CLI command first." };
+  }
+  try {
+    const { stdout } = await spawnWithStdin(
+      command,
+      args,
+      "Reply with ONLY the word READY.",
+      15_000,
+    );
+    const cleaned = stdout.trim().slice(0, 180);
+    return { ok: true, output: cleaned || "Command exited 0." };
+  } catch (err) {
+    return { ok: false, output: err instanceof Error ? err.message : String(err) };
+  }
+}
+
 async function runOpenAiCompatibleStream(options: {
   baseUrl: string;
   apiKey: string;
   model: string;
+  apiFormat?: ApiFormat;
   fullPrompt: string;
   timeoutMs?: number;
   onStdoutChunk?: (accumulatedCleanText: string) => void;
   onThoughtChunk?: (accumulatedCleanText: string) => void;
   signal?: AbortSignal;
 }): Promise<string> {
-  const endpoint = normalizeChatCompletionsUrl(options.baseUrl);
-  const apiKey = options.apiKey.trim();
-  if (!endpoint || !options.model.trim()) {
-    throw new Error("Configure API Base URL, API Key, and Model in Step 1.");
+  const format: ApiFormat = options.apiFormat ?? "chat_completions";
+  if (!options.baseUrl.trim() || !options.model.trim()) {
+    throw new Error("Configure Endpoint URL, API Key, and Model in Setup.");
   }
+  const spec = buildApiRequestSpec(
+    format,
+    options.baseUrl,
+    options.apiKey,
+    options.model,
+    options.fullPrompt,
+  );
 
   const controller = new AbortController();
   const onAbort = () => controller.abort();
@@ -1342,18 +1443,10 @@ async function runOpenAiCompatibleStream(options: {
   const timer = timeoutMs > 0 ? setTimeout(() => controller.abort(), timeoutMs) : null;
 
   try {
-    const resp = await fetch(endpoint, {
+    const resp = await fetch(spec.url, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "text/event-stream, application/json",
-        ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
-      },
-      body: JSON.stringify({
-        model: options.model.trim(),
-        stream: true,
-        messages: [{ role: "user", content: options.fullPrompt }],
-      }),
+      headers: spec.headers,
+      body: JSON.stringify(spec.body),
       signal: controller.signal,
     });
 
@@ -1366,9 +1459,32 @@ async function runOpenAiCompatibleStream(options: {
     if (!contentType.includes("text/event-stream") || !resp.body) {
       const data = (await resp.json()) as {
         choices?: Array<{ message?: { content?: string; reasoning_content?: string } }>;
+        output_text?: string;
+        output?: Array<{ content?: Array<{ text?: string }> }>;
+        content?: Array<{ type?: string; text?: string; thinking?: string }>;
       };
-      const reasoning = data.choices?.[0]?.message?.reasoning_content ?? "";
-      const content = data.choices?.[0]?.message?.content ?? "";
+      let content = "";
+      let reasoning = "";
+      if (format === "anthropic") {
+        reasoning = (data.content ?? [])
+          .filter((b) => b.type === "thinking" && b.thinking)
+          .map((b) => b.thinking ?? "")
+          .join("\n");
+        content = (data.content ?? [])
+          .filter((b) => b.type === "text" && b.text)
+          .map((b) => b.text ?? "")
+          .join("");
+      } else if (format === "responses") {
+        content =
+          data.output_text ??
+          (data.output ?? [])
+            .flatMap((o) => o.content ?? [])
+            .map((c) => c.text ?? "")
+            .join("");
+      } else {
+        reasoning = data.choices?.[0]?.message?.reasoning_content ?? "";
+        content = data.choices?.[0]?.message?.content ?? "";
+      }
       if (reasoning) options.onThoughtChunk?.(reasoning);
       if (content) options.onStdoutChunk?.(content);
       return content;
@@ -1394,6 +1510,15 @@ async function runOpenAiCompatibleStream(options: {
         if (!payload || payload === "[DONE]") continue;
         try {
           const chunk = JSON.parse(payload) as {
+            type?: string;
+            delta?: {
+              type?: string;
+              text?: string;
+              thinking?: string;
+              content?: string;
+              reasoning_content?: string;
+              reasoning?: string;
+            } | string;
             choices?: Array<{
               delta?: {
                 content?: string;
@@ -1402,6 +1527,37 @@ async function runOpenAiCompatibleStream(options: {
               };
             }>;
           };
+
+          if (format === "anthropic") {
+            if (chunk.type === "content_block_delta" && typeof chunk.delta === "object" && chunk.delta) {
+              if (chunk.delta.type === "thinking_delta" && chunk.delta.thinking) {
+                thoughtBuf += chunk.delta.thinking;
+                options.onThoughtChunk?.(thoughtBuf.slice(-700));
+              } else if (chunk.delta.type === "text_delta" && chunk.delta.text) {
+                contentBuf += chunk.delta.text;
+                options.onStdoutChunk?.(contentBuf);
+                if (!thoughtBuf) options.onThoughtChunk?.(contentBuf.slice(-600));
+              }
+            }
+            continue;
+          }
+
+          if (format === "responses") {
+            if (
+              (chunk.type === "response.reasoning_summary_text.delta" ||
+                chunk.type === "response.reasoning_text.delta") &&
+              typeof chunk.delta === "string"
+            ) {
+              thoughtBuf += chunk.delta;
+              options.onThoughtChunk?.(thoughtBuf.slice(-700));
+            } else if (chunk.type === "response.output_text.delta" && typeof chunk.delta === "string") {
+              contentBuf += chunk.delta;
+              options.onStdoutChunk?.(contentBuf);
+              if (!thoughtBuf) options.onThoughtChunk?.(contentBuf.slice(-600));
+            }
+            continue;
+          }
+
           const delta = chunk.choices?.[0]?.delta;
           if (!delta) continue;
           const rPart = delta.reasoning_content || delta.reasoning;
@@ -1437,6 +1593,7 @@ async function invokeRawCliEngine(options: {
   customCommand?: string;
   apiBaseUrl?: string;
   apiKey?: string;
+  apiFormat?: ApiFormat;
   ollamaModel?: string;
   lmStudioModel?: string;
   timeoutMs?: number;
@@ -1458,6 +1615,7 @@ async function invokeRawCliEngine(options: {
       baseUrl: options.apiBaseUrl || "https://api.openai.com/v1",
       apiKey: options.apiKey || "",
       model: modelOverride || "gpt-4o-mini",
+      apiFormat: options.apiFormat ?? "chat_completions",
       fullPrompt: options.fullPrompt,
       timeoutMs,
       onStdoutChunk: options.onStdoutChunk,
@@ -1534,6 +1692,7 @@ export async function runLocalCli(options: {
   customCommand?: string;
   apiBaseUrl?: string;
   apiKey?: string;
+  apiFormat?: ApiFormat;
   brief?: Record<string, string>;
   currentSource?: string;
   presentationContext?: EnrichedPresentationContext;
@@ -1574,6 +1733,7 @@ export async function runLocalCli(options: {
     customCommand: options.customCommand,
     apiBaseUrl: options.apiBaseUrl,
     apiKey: options.apiKey,
+    apiFormat: options.apiFormat,
     ollamaModel: options.ollamaModel,
     lmStudioModel: options.lmStudioModel,
     timeoutMs: 0,
@@ -1601,6 +1761,7 @@ export async function runMasterPlan(options: {
   customCommand?: string;
   apiBaseUrl?: string;
   apiKey?: string;
+  apiFormat?: ApiFormat;
   ollamaModel?: string;
   lmStudioModel?: string;
   onThoughtChunk?: (accumulatedCleanText: string) => void;
@@ -1614,23 +1775,23 @@ export async function runMasterPlan(options: {
       : undefined;
 
   const parts: string[] = [
-    "You are a Senior Strategy Partner architecting a board-grade presentation blueprint BEFORE a single slide is rendered.",
-    "Apply these elite reasoning frameworks strictly:",
+    "You are architecting a complete presentation blueprint BEFORE a single slide is rendered.",
+    "Apply these structure & reasoning principles strictly:",
     "1. Minto Pyramid Principle (BLUF): lead with the single decisive governing thesis.",
     "2. SCQA framing: articulate Situation, Complication, Question, and Answer.",
     "3. MECE pillars: zero overlapping claims, zero blind spots.",
-    "4. Horizontal Logic: reading `assertionTitle` across slides in order must form a complete, causal, persuasive narrative.",
+    "4. Horizontal Logic: reading `assertionTitle` across slides in order must form a complete, causal narrative matching the user's goal.",
     "5. Vertical Logic: each slide's `evidencePlan` must explicitly prove its `assertionTitle` with concrete data/units/mechanisms/trade-offs — never vague filler or generic titles like 'Overview', 'Agenda', 'Summary'.",
-    "6. Duarte Sparkline pacing: contrast 'what is' friction against 'what could be' resolution; vary `visualArchetype` so NO two consecutive slides repeat the same layout.",
+    "6. Pacing & visual variety: vary `visualArchetype` so NO two consecutive slides repeat the same layout.",
     fixedCount
       ? `EXACT SLIDE COUNT: Architect EXACTLY ${fixedCount} slides.`
-      : "SLIDE COUNT: Choose the sharpest optimal count (4 to 6 slides) for genuine analytical depth without fluff.",
+      : "SLIDE COUNT: Choose the sharpest optimal count (4 to 6 slides) for genuine depth without fluff.",
     activeStyle
-      ? `Active Design + Content Lockstep: "${activeStyle.name}" (${activeStyle.category}, ${activeStyle.density} density, ${activeStyle.coverMode} cover) — ${activeStyle.contentVoice}`
+      ? `Visual Layout Settings ONLY (do NOT override content tone or framing): "${activeStyle.name}" (${activeStyle.density} density, ${activeStyle.coverMode} cover).`
       : "",
-    options.styleNotes?.trim() ? `User Design Overrides: ${options.styleNotes.trim()}` : "",
+    options.styleNotes?.trim() ? `User Visual Preferences: ${options.styleNotes.trim()}` : "",
     options.brief && Object.keys(options.brief).length > 0
-      ? `Locked User Brief:\n${JSON.stringify(options.brief, null, 2)}`
+      ? `Clarified User Intent:\n${JSON.stringify(options.brief, null, 2)}`
       : "",
     options.presentationContext?.slideCount
       ? `Existing Deck Context:\n${summarizePresentationContext(options.presentationContext)}`
@@ -1673,6 +1834,7 @@ export async function runMasterPlan(options: {
     customCommand: options.customCommand,
     apiBaseUrl: options.apiBaseUrl,
     apiKey: options.apiKey,
+    apiFormat: options.apiFormat,
     ollamaModel: options.ollamaModel,
     lmStudioModel: options.lmStudioModel,
     timeoutMs: 0,
@@ -1699,6 +1861,7 @@ export async function runSingleSlideTurn(options: {
   customCommand?: string;
   apiBaseUrl?: string;
   apiKey?: string;
+  apiFormat?: ApiFormat;
   ollamaModel?: string;
   lmStudioModel?: string;
   onStdoutChunk?: (accumulatedCleanText: string) => void;
@@ -1773,6 +1936,7 @@ export async function runSingleSlideTurn(options: {
     customCommand: options.customCommand,
     apiBaseUrl: options.apiBaseUrl,
     apiKey: options.apiKey,
+    apiFormat: options.apiFormat,
     ollamaModel: options.ollamaModel,
     lmStudioModel: options.lmStudioModel,
     timeoutMs: 0,
@@ -1793,6 +1957,7 @@ export async function runDeckCritique(options: {
   customCommand?: string;
   apiBaseUrl?: string;
   apiKey?: string;
+  apiFormat?: ApiFormat;
   ollamaModel?: string;
   lmStudioModel?: string;
   signal?: AbortSignal;
@@ -1840,6 +2005,7 @@ export async function runDeckCritique(options: {
     customCommand: options.customCommand,
     apiBaseUrl: options.apiBaseUrl,
     apiKey: options.apiKey,
+    apiFormat: options.apiFormat,
     ollamaModel: options.ollamaModel,
     lmStudioModel: options.lmStudioModel,
     timeoutMs: 0,
@@ -1963,17 +2129,17 @@ export async function runGrillTurn(options: {
   customCommand?: string;
   apiBaseUrl?: string;
   apiKey?: string;
+  apiFormat?: ApiFormat;
   presentationContext?: EnrichedPresentationContext;
   ollamaModel?: string;
   lmStudioModel?: string;
   signal?: AbortSignal;
 }): Promise<GrillTurnResult> {
-  const activeStyle = options.activeStyleId ? findPreset(options.activeStyleId) : undefined;
   const userTurns = options.history.filter((m) => m.role === "user").length;
   const transcript =
     options.history.length > 0
       ? options.history
-          .map((m) => `${m.role === "assistant" ? "Agent" : "User"}: ${m.text}`)
+          .map((m) => `${m.role === "assistant" ? "Assistant" : "User"}: ${m.text}`)
           .join("\n")
       : "(No clarifying turns yet.)";
 
@@ -1981,25 +2147,30 @@ export async function runGrillTurn(options: {
     ? `\nLive Deck Context:\n${summarizePresentationContext(options.presentationContext)}\n`
     : "";
 
-  const styleHint = activeStyle
-    ? `\nActive Visual Philosophy: ${activeStyle.name} — ${activeStyle.contentVoice}\n`
-    : "";
-
   const grillPrompt = [
-    "You are an expert presentation strategist conducting a crisp, adaptive Grill-Me interview BEFORE generating PowerPoint slides.",
-    "Ask ONE sharp, topic-specific clarifying question per turn (never generic boilerplate). Provide 3-4 concrete, opinionated quick-pick options tailored specifically to the user's topic.",
-    "After 2-4 user answers — or immediately if the request is already crystal clear — conclude with status='ready' and a structured brief.",
-    `Current user answers collected: ${userTurns}`,
+    "You are an expert presentation strategist clarifying the user's exact intent BEFORE generating slides.",
+    "Evaluate the request on a 0–100 clarity rubric across 5 dimensions (never force content tone based on visual style):",
+    "1. Audience & Decision (who watches, what they must decide or feel)",
+    "2. Depth & Granularity (high-level overview vs deep operational/technical breakdown)",
+    "3. Perspective & Framing (neutral briefing, persuasive pitch, cautionary memo, lesson, story)",
+    "4. Narrative Flow (sequence, contrast, climax, call to action)",
+    "5. Evidence & Constraints (key facts, metrics, scope limits, things to avoid)",
+    "",
+    "Rules:",
+    "- Ask ONE sharp, topic-specific question targeting the single biggest gap.",
+    "- Offer 3–4 concrete, distinct options tailored directly to the user's topic (mark your sensible default with '(Recommended)').",
+    "- Never mention internal frameworks, rubrics, or 'Grill Me'. Keep language warm, plain, and concise.",
+    "- Once clarity is ≥ 90/100 (or after 2–4 user answers), return status='ready' immediately with a concise structured brief.",
+    `User answers collected so far: ${userTurns}`,
     "",
     `Original Request: ${options.prompt}`,
-    styleHint,
     contextBlock,
     "Conversation so far:",
     transcript,
     "",
     "Do NOT call any tools, read files, browse, or run commands. Respond with STRICT JSON ONLY (no markdown fences, no prose):",
-    'Either: {"status":"ask","stepLabel":"Short focus area","question":"One crisp question?","options":["Option A","Option B","Option C"]}',
-    'Or:     {"status":"ready","summary":"1-line summary of the locked plan","brief":{"audience":"...","goal":"...","narrative":"...","visualStyle":"...","scope":"..."}}',
+    'Either: {"status":"ask","stepLabel":"Short focus area","question":"One crisp question?","options":["(Recommended) Option A","Option B","Option C"]}',
+    'Or:     {"status":"ready","summary":"1-line summary of the captured direction","brief":{"audience":"...","goal":"...","depth":"...","framing":"...","narrative":"...","scope":"..."}}',
   ].join("\n");
 
   const modelOverride = options.model?.trim() || undefined;
@@ -2044,6 +2215,7 @@ export async function runGrillTurn(options: {
       baseUrl: options.apiBaseUrl || "https://api.openai.com/v1",
       apiKey: options.apiKey || "",
       model: modelOverride || "gpt-4o-mini",
+      apiFormat: options.apiFormat ?? "chat_completions",
       fullPrompt: grillPrompt,
       timeoutMs: 0,
       signal: options.signal,

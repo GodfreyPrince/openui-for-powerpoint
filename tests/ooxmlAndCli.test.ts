@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   CLI_ADAPTERS,
   applyEffortArgs,
+  buildApiRequestSpec,
   createOpencodeJsonStreamState,
   extractCliOutput,
   feedOpencodeJsonStream,
@@ -299,7 +300,25 @@ describe("OOXML inspector & CLI output parser", () => {
 
     const lockedPrompt = getSystemPrompt(findPreset("burn-the-chat"));
     expect(lockedPrompt).toContain("Burn The Chat (Neo-Brutalist)");
-    expect(lockedPrompt).toContain("Bold manifesto energy");
+    expect(lockedPrompt).not.toContain("Bold manifesto energy");
+  });
+
+  it("builds API request specs for chat_completions, responses, and anthropic formats", () => {
+    const chat = buildApiRequestSpec("chat_completions", "https://api.openai.com/v1", "sk-test", "gpt-4o", "hello");
+    expect(chat.url).toBe("https://api.openai.com/v1/chat/completions");
+    expect(chat.headers.Authorization).toBe("Bearer sk-test");
+    expect(Array.isArray(chat.body.messages)).toBe(true);
+
+    const resp = buildApiRequestSpec("responses", "https://api.openai.com/v1", "sk-test", "gpt-5", "hello");
+    expect(resp.url).toBe("https://api.openai.com/v1/responses");
+    expect(resp.headers.Authorization).toBe("Bearer sk-test");
+    expect(resp.body.input).toBe("hello");
+
+    const anth = buildApiRequestSpec("anthropic", "https://api.anthropic.com/v1", "sk-ant-test", "claude-sonnet-4-5", "hello");
+    expect(anth.url).toBe("https://api.anthropic.com/v1/messages");
+    expect(anth.headers["x-api-key"]).toBe("sk-ant-test");
+    expect(anth.headers["anthropic-version"]).toBeTruthy();
+    expect(Array.isArray(anth.body.messages)).toBe(true);
   });
 
   it("strips @plan directives from CLI output and parses DESIGN.md into a theme preset", () => {

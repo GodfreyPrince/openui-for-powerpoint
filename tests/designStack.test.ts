@@ -14,7 +14,9 @@ import {
   COLOR_PALETTES,
   STYLE_ERAS,
   STYLE_PRESETS,
+  TYPOGRAPHY_PAIRINGS,
   applyDarkModeFilter,
+  contrastRatio,
   resolveEra,
   resolveStyleConfig,
 } from "../src/themes/designSystems.ts";
@@ -22,6 +24,7 @@ import { parseStyleOverridePrompt } from "../src/themes/styleOverrideParser.ts";
 import {
   ELEMENT_VOCABULARY,
   buildPreviewSlides,
+  buildStylePromptSentence,
   describeStyleAnatomy,
 } from "../src/themes/styleSpec.ts";
 
@@ -54,13 +57,28 @@ describe("Rebellion design stack (Era x Palette, YAML DESIGN.md, Rough.js)", () 
     expect(draculaWin.palette.chartSeries?.length).toBe(5);
   });
 
-  it("flips light palettes cleanly via Excalidraw invert(93%) + hue-rotate(180deg)", () => {
+  it("keeps darkInvert disabled in resolveStyleConfig so contrast is never broken", () => {
     const darkHex = applyDarkModeFilter("#FDF7F1");
     expect(darkHex).toMatch(/^#[0-9A-F]{6}$/);
     expect(darkHex).not.toBe("#FDF7F1");
-    const flipped = resolveStyleConfig({ presetId: "sketchbook-paper", darkInvert: true });
-    expect(flipped.coverMode).toBe("all-dark");
-    expect(flipped.palette.canvasLight).toBe(darkHex);
+    const safe = resolveStyleConfig({ presetId: "sketchbook-paper", darkInvert: true });
+    expect(safe.darkInvert).toBe(false);
+    expect(safe.palette.canvasLight).not.toBe(darkHex);
+  });
+
+  it("ships 37+ WCAG AA contrast palettes, 16 font pairings, and readable style prompt sentences", () => {
+    expect(COLOR_PALETTES.length).toBeGreaterThanOrEqual(37);
+    expect(Object.keys(TYPOGRAPHY_PAIRINGS).length).toBe(16);
+    for (const p of COLOR_PALETTES) {
+      expect(contrastRatio(p.ink, p.canvasLight), `${p.id} light ink/canvas`).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(p.inkOnDark, p.canvasDark), `${p.id} dark ink/canvas`).toBeGreaterThanOrEqual(4.5);
+    }
+    const cfg = resolveStyleConfig({ presetId: "burn-the-chat", paletteId: "kyoto-matcha" });
+    const sentence = buildStylePromptSentence(cfg, { customAccent: "#E04819" });
+    expect(sentence).toContain("Burn The Chat");
+    expect(sentence).toContain(cfg.palette.name);
+    expect(sentence).toContain(cfg.typography.headingFont);
+    expect(sentence).toContain("#E04819");
   });
 
   it("parses YAML frontmatter in DESIGN.md accurately (McKinsey light & Linear dark)", () => {
@@ -108,14 +126,15 @@ describe("Rebellion design stack (Era x Palette, YAML DESIGN.md, Rough.js)", () 
     expect(l.palette.accent).toBe("#5E6AD2");
   });
 
-  it("parses natural-language Era, Palette, Emphasis, and Dark Invert commands", () => {
+  it("parses natural-language Era, Palette, and Emphasis commands without darkInvert", () => {
     const res = parseStyleOverridePrompt(
-      "sketchy with hachure bars, Solarized Light palette, highlight headlines, invert dark mode",
+      "sketchy with hachure bars, Kyoto Matcha palette, Franklin Gothic font, highlight headlines",
     );
     expect(res.patch.eraId).toBe("sketchbook");
-    expect(res.patch.paletteId).toBe("solarized-light");
+    expect(res.patch.paletteId).toBe("kyoto-matcha");
+    expect(res.patch.typographyId).toBe("classic-franklin");
     expect(res.patch.emphasisMark).toBe("highlight");
-    expect(res.patch.darkInvert).toBe(true);
+    expect(res.patch.darkInvert).toBeUndefined();
     expect(ELEMENT_VOCABULARY.length).toBeGreaterThanOrEqual(12);
   });
 

@@ -4,605 +4,541 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>OpenUI for PowerPoint</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Anton&family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&family=JetBrains+Mono:wght@400;700&display=swap"
-    />
     <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
   </head>
   <body>
     <div id="app" class="studio-shell">
       <div class="studio-frame">
+        <!-- Calm Minimal Masthead -->
         <header class="masthead">
-          <div class="masthead-title-wrap">
+          <div class="brand-wrap">
             <button
               type="button"
               id="masthead-mascot"
               class="mascot-btn"
               data-mood="idle"
-              title="OpenUI Mascot — click to cheer!"
+              title="OpenUI Mascot"
               aria-label="OpenUI Mascot"
             ></button>
-            <h1 class="masthead-title">OPENUI</h1>
-            <span class="masthead-sub">for PowerPoint</span>
+            <div class="brand-text">
+              <span class="brand-name">OpenUI</span>
+              <span class="brand-sub">for PowerPoint</span>
+            </div>
           </div>
-          <div class="masthead-right">
-            <span class="status-pill">
-              <span class="status-dot" id="status-dot"></span>
-              <span class="status-text" id="connection-text">Connecting</span>
-            </span>
-            <button type="button" id="toggle-setup" class="chrome-btn">MCP Setup</button>
-            <span class="win-dots" aria-hidden="true">
-              <i class="dot-r"></i>
-              <i class="dot-y"></i>
-              <i class="dot-g"></i>
-            </span>
-          </div>
+          <span class="status-pill" id="status-pill" role="status" aria-live="polite">
+            <span class="status-dot" id="status-dot"></span>
+            <span class="status-text" id="connection-text">Connecting</span>
+          </span>
         </header>
 
-        <!-- Step 1 & 2 Onboarding: Single clean permission + agent setup screen -->
-        <main id="onboarding-view" class="onboarding-view" hidden>
-          <div id="onboard-permission" class="onboard-block">
-            <p class="eyebrow">01 / Local Bridge Permission</p>
-            <h2 class="serif-head">Enable your local AI &amp; MCP bridge</h2>
-            <p class="prose">
-              OpenUI for PowerPoint never stores or requires API keys. It pipes prompts locally to your signed-in AI CLI (Claude Code, Gemini, Codex, OpenCode, Ollama) or any external MCP agent to read, edit, and stream native editable slides.
-            </p>
-            <button type="button" id="allow-mcp-btn" class="btn-solid">
-              Allow Local Bridge Connection
-            </button>
-          </div>
+        <!-- Clean 3-Window Top Navigation -->
+        <nav class="top-tabs" role="tablist" aria-label="Studio windows">
+          <button type="button" id="tab-setup" class="top-tab active" role="tab" aria-selected="true" data-window="setup">
+            Setup
+          </button>
+          <button type="button" id="tab-preview" class="top-tab" role="tab" aria-selected="false" data-window="preview">
+            Preview
+          </button>
+          <button type="button" id="tab-generate" class="top-tab" role="tab" aria-selected="false" data-window="generate">
+            Generate
+          </button>
+        </nav>
 
-          <div id="onboard-agent" class="onboard-block" hidden>
-            <p class="eyebrow">02 / Local Execution &amp; MCP</p>
-            <h2 class="serif-head">Ready inside PowerPoint</h2>
-            <p class="prose">
-              Detected CLIs execute prompts directly inside PowerPoint. You can also connect an external coding or voice agent over MCP at the address below:
-            </p>
-
-            <div id="detected-engines-note" class="agent-wait-line">
-              Scanning local AI CLIs (Claude Code, Gemini, Codex, OpenCode, Ollama)...
+        <!-- Scrollable Window Stage -->
+        <main class="stage">
+          <!-- WINDOW 1: SETUP -->
+          <section id="win-setup" class="window-pane" role="tabpanel" aria-labelledby="tab-setup">
+            <div class="pane-head">
+              <h1 class="pane-title">Setup</h1>
+              <p class="pane-desc">Choose how OpenUI runs on your computer and which AI builds your slides.</p>
             </div>
 
-            <div class="endpoint-box">
-              <div class="endpoint-row">
-                <code id="mcp-url">http://127.0.0.1:3444/mcp</code>
-                <button type="button" id="mcp-copy-url" class="btn-outline">Copy URL</button>
+            <!-- Local Port Card -->
+            <div class="card">
+              <div class="card-head">
+                <label class="card-label" for="mcp-port-input">Local Bridge Port</label>
+                <span class="badge-soft" id="port-badge">127.0.0.1:3444</span>
               </div>
-              <pre id="mcp-stdio-snippet" class="snippet-code"></pre>
-              <button type="button" id="mcp-copy-json" class="link-btn">Copy stdio JSON config</button>
-            </div>
-
-            <div class="agent-wait-line" id="agent-wait-line">
-              Waiting for local bridge handshake...
-            </div>
-
-            <div class="row-actions">
-              <button type="button" id="enter-workspace-btn" class="btn-solid">
-                Open Studio
-              </button>
-              <button type="button" id="onboard-copy-skill-btn" class="btn-outline">
-                Copy CLI Skill (SKILL.md)
-              </button>
-            </div>
-          </div>
-
-          <div class="onboard-footer">
-            <button type="button" id="skip-onboarding-btn" class="link-btn">
-              Continue in offline preview
-            </button>
-          </div>
-        </main>
-
-        <!-- Zero-Friction 4-Step Sequential Horizontal Studio -->
-        <main id="workspace-view" class="wizard-view" hidden>
-          <nav id="wizard-stepper" class="wizard-stepper" aria-label="Studio workflow steps">
-            <button type="button" class="step-pill active" data-step="1">
-              <span class="step-num">1</span>
-              <span class="step-lbl">Brief</span>
-            </button>
-            <button type="button" class="step-pill" data-step="2">
-              <span class="step-num">2</span>
-              <span class="step-lbl">Look</span>
-            </button>
-            <button type="button" class="step-pill" data-step="3">
-              <span class="step-num">3</span>
-              <span class="step-lbl">Stream</span>
-            </button>
-            <button type="button" class="step-pill" data-step="4">
-              <span class="step-num">4</span>
-              <span class="step-lbl">Refine</span>
-            </button>
-          </nav>
-
-          <div class="wizard-stage">
-            <!-- STEP 1: INTENT, ENGINE, MODEL & OPTIONAL CONVERSATIONAL GRILL-ME -->
-            <section id="step-1" class="wizard-pane">
-              <div class="step-intro">
-                <p class="eyebrow">01 / Intent &amp; Engine</p>
-                <h2 class="step-head">What should this deck prove?</h2>
+              <div class="inline-row">
+                <input
+                  id="mcp-port-input"
+                  type="number"
+                  min="1024"
+                  max="65535"
+                  value="3444"
+                  class="input-mono port-input"
+                  aria-label="Local bridge port"
+                />
+                <button type="button" id="mcp-port-apply" class="btn-secondary">Apply Port</button>
               </div>
+              <p class="helper-text" id="mcp-port-status">
+                Not sure what a port is? Leave it at 3444 — this runs privately on your own computer.
+              </p>
+            </div>
 
-              <div class="engine-bar">
-                <div class="sheet-head">
-                  <label class="micro-label" for="engine-select">Execution Engine</label>
-                  <select id="engine-select" class="engine-select" aria-label="Execution engine">
-                    <option value="auto">Auto (Local CLI)</option>
-                    <option value="acp">Universal ACP Agent</option>
-                    <option value="custom">Custom CLI Command</option>
-                    <option value="mcp">External MCP Agent</option>
-                  </select>
-                </div>
+            <!-- Engine Picker Card -->
+            <div class="card">
+              <div class="card-head">
+                <label class="card-label" for="engine-select">AI Engine</label>
+                <button type="button" id="refresh-engines-btn" class="link-btn">Rescan</button>
+              </div>
+              <select id="engine-select" class="select-full" aria-label="Choose AI engine">
+                <option value="auto">Auto-detect local CLI</option>
+                <option value="api">API Key (OpenAI, Anthropic, OpenRouter, DeepSeek...)</option>
+                <option value="custom">Custom CLI Command</option>
+                <option value="mcp">External Agent (MCP Server)</option>
+              </select>
+              <p id="detected-engines-note" class="helper-text">
+                Scanning installed AI tools on your computer...
+              </p>
 
-                <div id="api-config-row" class="api-config-row" hidden>
-                  <div class="api-provider-pills" id="api-provider-pills">
-                    <button type="button" class="api-pill active" data-api-url="https://api.openai.com/v1">OpenAI</button>
-                    <button type="button" class="api-pill" data-api-url="https://openrouter.ai/api/v1">OpenRouter</button>
-                    <button type="button" class="api-pill" data-api-url="https://api.deepseek.com/v1">DeepSeek</button>
-                    <button type="button" class="api-pill" data-api-url="https://api.studio.nebius.ai/v1">Nebius</button>
-                    <button type="button" class="api-pill" data-api-url="https://api.groq.com/openai/v1">Groq</button>
-                  </div>
-                  <input
-                    id="api-base-url"
-                    type="text"
-                    placeholder="Base URL (e.g. https://api.openai.com/v1)"
-                    autocomplete="off"
-                  />
-                  <input
-                    id="api-key-input"
-                    type="password"
-                    placeholder="API Key (stored locally in this browser only)"
-                    autocomplete="off"
-                  />
-                </div>
-
-                <div id="model-row" class="model-row-wrap">
+              <!-- Local CLI Model & Reasoning -->
+              <div id="panel-cli" class="sub-panel">
+                <div class="field-group">
+                  <label class="field-label" for="model-input">Model</label>
                   <div class="model-row">
                     <input
                       id="model-input"
                       type="text"
-                      placeholder="Model: CLI default (type to search)"
+                      placeholder="CLI default (click ▾ to choose)"
                       autocomplete="off"
-                      aria-label="Model override"
+                      aria-label="Model name"
                     />
-                    <button type="button" id="model-dropdown-btn" class="icon-sq-btn" title="Browse & search models" aria-label="Browse models">▾</button>
-                    <button type="button" id="model-refresh-btn" class="icon-sq-btn" title="Refresh models" aria-label="Refresh models">↻</button>
-                    <select id="effort-select" class="effort-select" aria-label="Reasoning effort">
-                      <option value="default">Effort: Auto</option>
-                      <option value="low">Low</option>
-                      <option value="medium">Medium</option>
-                      <option value="high" selected>High</option>
-                      <option value="max">Max</option>
-                    </select>
+                    <button type="button" id="model-dropdown-btn" class="icon-btn" title="Browse available models" aria-label="Browse available models">▾</button>
+                    <button type="button" id="model-refresh-btn" class="icon-btn" title="Refresh model list" aria-label="Refresh model list">↻</button>
                   </div>
                   <div id="model-dropdown" class="model-dropdown" hidden></div>
                 </div>
 
-                <div id="custom-cli-row" class="custom-cli-row" hidden>
-                  <input
-                    id="custom-cli-input"
-                    type="text"
-                    placeholder="CLI command (e.g. aichat, mods, opencode acp, gemini --acp)"
-                  />
+                <div class="field-group">
+                  <label class="field-label" for="effort-select">Reasoning Level</label>
+                  <select id="effort-select" class="select-full" aria-label="Reasoning level">
+                    <option value="default">Default (use CLI setting)</option>
+                    <option value="low">Low — fastest</option>
+                    <option value="medium">Medium — balanced</option>
+                    <option value="high">High — thorough</option>
+                    <option value="max">Max — deepest reasoning</option>
+                  </select>
                 </div>
               </div>
 
-              <label class="micro-label" for="agent-prompt">Brief or Edit Request</label>
-              <textarea
-                id="agent-prompt"
-                class="prompt-input"
-                rows="4"
-                placeholder="Describe the audience, decision, key tension, or paste raw notes — or ask to edit/redesign an existing slide..."
-              ></textarea>
-
-              <div id="locked-brief-pill" class="locked-brief-pill" hidden>
-                <span id="locked-brief-text"></span>
-                <button type="button" id="clear-brief-btn" class="link-btn">Clear</button>
-              </div>
-
-              <div class="row-actions">
-                <button type="button" id="start-grill-btn" class="btn-outline">
-                  Grill me first
-                </button>
-                <button type="button" id="quick-edit-btn" class="btn-outline" hidden>
-                  Quick edit current slide →
-                </button>
-              </div>
-
-              <div class="hint-line">
-                Next step lets you preview exact slide styles &amp; X-Ray anatomy at <strong>0 tokens</strong> before generating.
-              </div>
-
-              <!-- Inline Conversational Grill-Me Card -->
-              <section id="question-sheet" class="question-sheet" hidden>
-                <div class="sheet-head">
-                  <span id="question-step" class="eyebrow">Clarify</span>
-                  <div class="question-head-actions">
-                    <button type="button" id="question-generate-now" class="link-btn">
-                      Lock &amp; Continue →
-                    </button>
-                    <button type="button" id="question-cancel" class="link-btn">Cancel</button>
+              <!-- API Key Configuration -->
+              <div id="panel-api" class="sub-panel" hidden>
+                <div class="pill-group" id="api-provider-pills" aria-label="Quick provider presets">
+                  <button type="button" class="mini-pill active" data-url="https://api.openai.com/v1" data-fmt="chat_completions">OpenAI</button>
+                  <button type="button" class="mini-pill" data-url="https://api.anthropic.com" data-fmt="anthropic">Anthropic</button>
+                  <button type="button" class="mini-pill" data-url="https://openrouter.ai/api/v1" data-fmt="chat_completions">OpenRouter</button>
+                  <button type="button" class="mini-pill" data-url="https://api.deepseek.com/v1" data-fmt="chat_completions">DeepSeek</button>
+                  <button type="button" class="mini-pill" data-url="https://api.studio.nebius.ai/v1" data-fmt="chat_completions">Nebius</button>
+                  <button type="button" class="mini-pill" data-url="https://api.groq.com/openai/v1" data-fmt="chat_completions">Groq</button>
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="api-base-url">Endpoint URL</label>
+                  <input id="api-base-url" type="text" placeholder="https://api.openai.com/v1" autocomplete="off" />
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="api-format-select">Completion Format</label>
+                  <select id="api-format-select" class="select-full" aria-label="API completion format">
+                    <option value="chat_completions">OpenAI Chat Completions (/chat/completions)</option>
+                    <option value="responses">OpenAI Responses API (/responses)</option>
+                    <option value="anthropic">Anthropic Messages (/v1/messages)</option>
+                  </select>
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="api-key-input">API Key</label>
+                  <input id="api-key-input" type="password" placeholder="Stored only in this browser session" autocomplete="off" />
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="api-model-input">Model</label>
+                  <div class="inline-row">
+                    <input id="api-model-input" type="text" placeholder="e.g. gpt-4o-mini or claude-sonnet-4-5" autocomplete="off" />
+                    <button type="button" id="api-fetch-models-btn" class="btn-secondary">Fetch</button>
                   </div>
-                </div>
-                <div id="grill-transcript" class="grill-transcript" hidden></div>
-                <p id="question-text" class="question-title"></p>
-                <div id="question-options" class="question-options"></div>
-                <div id="question-custom-row" class="custom-answer-row">
-                  <input
-                    id="question-custom-input"
-                    type="text"
-                    placeholder="Or reply in your own words..."
-                  />
-                  <button type="button" id="question-custom-submit" class="btn-outline">
-                    Reply
-                  </button>
-                </div>
-              </section>
-            </section>
-
-            <!-- STEP 2: VERSIONS, SLIDE COUNT, LIVE X-RAY PREVIEW & NATURAL-LANGUAGE OVERRIDES -->
-            <section id="step-2" class="wizard-pane" hidden>
-              <div class="step-intro">
-                <p class="eyebrow">02 / Look, Versions &amp; Spec (0 Tokens)</p>
-                <h2 class="step-head">Inspect before you spend tokens</h2>
-              </div>
-
-              <div class="control-strip">
-                <div class="seg-bar" role="group" aria-label="Version mode">
-                  <button type="button" id="mode-single-btn" class="seg-pill active">1 Style</button>
-                  <button type="button" id="mode-multi-btn" class="seg-pill">Multi-Version</button>
-                </div>
-                <div id="slide-count-pills" class="slide-count-pills" role="group" aria-label="Slide count">
-                  <button type="button" class="count-pill active" data-slide-count="auto">Auto</button>
-                  <button type="button" class="count-pill" data-slide-count="3">3</button>
-                  <button type="button" class="count-pill" data-slide-count="4">4</button>
-                  <button type="button" class="count-pill" data-slide-count="5">5</button>
-                  <button type="button" class="count-pill" data-slide-count="6">6</button>
-                  <button type="button" class="count-pill" data-slide-count="8">8</button>
+                  <p id="api-models-status" class="helper-text"></p>
                 </div>
               </div>
 
-              <div id="multi-version-bar" class="multi-version-bar" hidden>
-                <div class="explore-top-row">
-                  <label class="explore-count-wrap">
-                    <span>Count</span>
-                    <input id="explore-count-input" type="number" min="2" max="18" value="3" />
-                  </label>
-                  <button type="button" class="seg-btn" data-quick-pick="3-bold">3 Bold</button>
-                  <button type="button" class="seg-btn" data-quick-pick="5-mixed">5 Mixed</button>
-                  <button type="button" class="seg-btn" data-quick-pick="8-bold">8 Bold</button>
-                  <button type="button" class="seg-btn" data-quick-pick="clear">Clear</button>
-                  <span id="selected-styles-count" class="muted-meta">3 picked</span>
-                </div>
-              </div>
-
-              <div class="style-picker-wrap">
-                <div id="style-cat-tabs" class="style-cat-tabs" role="tablist">
-                  <button type="button" class="cat-tab active" data-cat="all">All (24)</button>
-                  <button type="button" class="cat-tab" data-cat="bold">Bold &amp; Fun</button>
-                  <button type="button" class="cat-tab" data-cat="sketch">Sketch</button>
-                  <button type="button" class="cat-tab" data-cat="editorial">Editorial</button>
-                  <button type="button" class="cat-tab" data-cat="corporate">Executive</button>
-                </div>
-                <div id="style-picker-chips" class="style-picker-chips"></div>
-                <div class="era-palette-bar" aria-label="Era times Palette orthogonal mixer">
-                  <select id="era-select" title="Era (shape, borders, shadows, sketch roughness)"></select>
-                  <span class="era-times" aria-hidden="true">×</span>
-                  <select id="palette-select" title="Decoupled color palette (Dracula, Nord, Solarized, etc.)"></select>
-                  <button type="button" id="invert-dark-btn" class="seg-btn" title="Excalidraw invert(93%) + hue-rotate(180°) dark-mode flip">Invert</button>
-                </div>
-              </div>
-
-              <!-- Live 0-Token Visual Slide Preview + Interactive X-Ray Anatomy Toggle -->
-              <div id="style-preview-card" class="style-preview-card">
-                <div class="preview-bar">
-                  <span id="preview-style-name" class="preview-title">Burn The Chat</span>
-                  <div class="preview-controls">
-                    <div class="slide-flipper">
-                      <button type="button" id="preview-prev-btn" class="mini-icon-btn" aria-label="Previous preview slide">‹</button>
-                      <span id="preview-slide-label" class="flip-label">1/4 · Cover</span>
-                      <button type="button" id="preview-next-btn" class="mini-icon-btn" aria-label="Next preview slide">›</button>
-                    </div>
-                    <label class="anatomy-switch" title="Overlay callout pointers labeling exact defaults on the slide">
-                      <input type="checkbox" id="anatomy-toggle" />
-                      <span>X-Ray</span>
-                    </label>
-                  </div>
-                </div>
-                <div id="style-preview-svg" class="style-preview-svg"></div>
-                <div id="style-anatomy-spec" class="style-anatomy-spec"></div>
-              </div>
-
-              <!-- Granular Natural-Language Element Customizer + AI Vocabulary Guide -->
-              <div id="style-override-box" class="style-override-box">
-                <label class="micro-label" for="style-override-input">Describe any element change — AI executes it</label>
-                <div class="override-input-row">
-                  <input
-                    id="style-override-input"
-                    type="text"
-                    placeholder="e.g. sketchy with hachure bars, Solarized Light palette, highlight headlines"
-                  />
-                  <button type="button" id="style-override-apply" class="btn-outline btn-xs">Apply</button>
-                  <button type="button" id="style-override-reset" class="link-btn" hidden>Reset</button>
-                </div>
-                <div id="vocab-chips" class="vocab-chips" aria-label="Element vocabulary guide (click to insert into prompt)"></div>
-                <div id="style-override-status" class="muted-meta"></div>
-              </div>
-
-              <!-- Quiet Collapsed Studio Drawer -->
-              <details class="inspector">
-                <summary>134 Brand DESIGN.md · Sketch Stamps · Catalog URL · Optional Icons</summary>
-                <div class="inspector-inner">
-                  <div class="inspector-block">
-                    <div class="sheet-head">
-                      <span class="section-label">134 Brand DESIGN.md Library (0 Tokens)</span>
-                      <span id="brand-count" class="muted-meta">Local catalog</span>
-                    </div>
-                    <input
-                      id="brand-search"
-                      type="search"
-                      placeholder="Filter brands (mckinsey, linear, ferrari, posthog, wired...)"
-                    />
-                    <div id="brand-pills" class="brand-pills"></div>
-                    <label class="micro-label" for="catalog-url-input">Optional Remote Catalog / Cloudflare Worker URL</label>
-                    <input
-                      id="catalog-url-input"
-                      type="url"
-                      placeholder="Leave blank for offline /catalog (or https://your-worker.workers.dev)"
-                    />
-                  </div>
-
-                  <div class="inspector-block">
-                    <div class="section-label">Import DESIGN.md &amp; CLI Skill</div>
-                    <textarea
-                      id="design-md-input"
-                      rows="3"
-                      placeholder="Paste any DESIGN.md (from getdesign.md or awesome-design-md)..."
-                    ></textarea>
-                    <div class="row-actions">
-                      <button type="button" id="design-md-apply" class="btn-outline">
-                        Apply DESIGN.md
-                      </button>
-                      <button type="button" id="copy-skill-btn" class="btn-outline">
-                        Copy SKILL.md
-                      </button>
-                    </div>
-                    <div id="design-md-status" class="muted-meta"></div>
-                  </div>
-
-                  <div class="inspector-block">
-                    <div class="sheet-head">
-                      <span class="section-label">Stamp Sketch Mark / Sticker (SVG)</span>
-                      <span id="stamp-status" class="muted-meta">Optional manual accent</span>
-                    </div>
-                    <div id="stamp-buttons" class="row-actions stamp-buttons">
-                      <button type="button" class="seg-btn" data-stamp="emphasis:highlight">Highlight</button>
-                      <button type="button" class="seg-btn" data-stamp="emphasis:underline">Underline</button>
-                      <button type="button" class="seg-btn" data-stamp="emphasis:circle">Circle</button>
-                      <button type="button" class="seg-btn" data-stamp="badge:burst">Burst</button>
-                      <button type="button" class="seg-btn" data-stamp="badge:star">Star</button>
-                      <button type="button" class="seg-btn" data-stamp="badge:daisy">Daisy</button>
-                      <button type="button" class="seg-btn" data-stamp="badge:orbit">Orbit</button>
-                    </div>
-                  </div>
-
-                  <div class="inspector-block">
-                    <div class="section-label">Quick Verification &amp; Multi-Section Test</div>
-                    <div class="row-actions">
-                      <button type="button" id="sample-stream-btn" class="btn-outline">
-                        Stream Sample
-                      </button>
-                      <button type="button" id="sample-5-btn" class="btn-outline">
-                        Compare 5 Styles
-                      </button>
-                      <button type="button" id="deck-clear-btn" class="btn-outline">
-                        Clear Slides
-                      </button>
-                    </div>
-                  </div>
-
-                  <div class="inspector-block">
-                    <div class="sheet-head">
-                      <span class="section-label">Optional Manual SVG Override (AI picks automatically)</span>
-                      <span id="icon-status" class="muted-meta">22,246 icons</span>
-                    </div>
-                    <div class="two-col">
-                      <input
-                        id="icon-search"
-                        type="search"
-                        placeholder="Filter icons (chart, arrow...)"
-                      />
-                      <select id="icon-library">
-                        <option value="lucide">Lucide</option>
-                        <option value="tabler">Tabler</option>
-                        <option value="ph">Phosphor</option>
-                        <option value="simple-icons">Brand Marks</option>
-                      </select>
-                    </div>
-                    <div id="icon-grid" class="icon-grid"></div>
-                  </div>
-
-                  <div class="inspector-block">
-                    <div class="sheet-head">
-                      <span class="section-label">OpenUI Lang Source</span>
-                      <span id="stream-state" class="muted-meta">Idle</span>
-                    </div>
-                    <textarea id="raw-source" rows="5" spellcheck="false"></textarea>
-                    <button type="button" id="raw-render" class="btn-outline">
-                      Render Source
-                    </button>
-                  </div>
-                </div>
-              </details>
-            </section>
-
-            <!-- STEP 3: LIVE MASTER PLAN & SLIDE-BY-SLIDE / VERSION-BY-VERSION STREAMING -->
-            <section id="step-3" class="wizard-pane" hidden>
-              <div class="step-intro">
-                <p class="eyebrow">03 / Live Strategy &amp; Stream</p>
-                <h2 class="step-head">Slide-by-slide authoring</h2>
-              </div>
-
-              <div id="thesis-card" class="thesis-card" hidden>
-                <span class="eyebrow">Pyramid Thesis (BLUF)</span>
-                <p id="thesis-text" class="thesis-text"></p>
-              </div>
-
-              <div id="progress-bar-row" class="progress-bar-row" hidden>
-                <div class="progress-track"><div class="progress-fill"></div></div>
-                <div class="progress-meta">
-                  <div class="progress-label-wrap">
-                    <span id="stream-mascot" class="stream-mascot" data-mood="working"></span>
-                    <span id="progress-label">Working...</span>
-                  </div>
-                  <button type="button" id="progress-cancel-btn" class="link-btn">Cancel</button>
-                </div>
-                <div id="plan-checklist" class="plan-checklist" hidden></div>
-                <pre id="thought-stream" class="thought-stream" hidden></pre>
-              </div>
-
-              <div id="error-box" class="error-box" hidden></div>
-
-              <!-- Multi-Version Section Curator & Mix-and-Match -->
-              <section id="curator-section" class="curator-section" hidden>
-                <div class="sheet-head">
-                  <span id="curator-heading" class="eyebrow">Versions in PowerPoint Sections</span>
-                  <button type="button" id="curator-discard-all" class="link-btn">Clear all</button>
-                </div>
-                <p class="prose-sm">
-                  Version 1 appears live right away while remaining styles append. Approve one cohesive philosophy or mix slides across versions.
+              <!-- Custom CLI Configuration -->
+              <div id="panel-custom" class="sub-panel" hidden>
+                <p class="helper-text">
+                  Enter any command that accepts a prompt on stdin and prints text to stdout.
                 </p>
-                <div id="version-list" class="version-list"></div>
-
-                <div class="mix-toggle-row">
-                  <button type="button" id="toggle-mix-btn" class="link-btn">
-                    Mix &amp; match individual slides across versions
-                  </button>
+                <div id="custom-starter-chips" class="pill-group">
+                  <button type="button" class="mini-pill" data-cmd="aichat">aichat</button>
+                  <button type="button" class="mini-pill" data-cmd="mods">mods</button>
+                  <button type="button" class="mini-pill" data-cmd="fabric">fabric</button>
+                  <button type="button" class="mini-pill" data-cmd="opencode acp">opencode acp</button>
                 </div>
-
-                <div id="mix-panel" class="mix-panel" hidden>
-                  <div id="mix-slots" class="mix-slots"></div>
-                  <button type="button" id="apply-mix-btn" class="btn-solid">
-                    Keep Selected Mix &amp; Remove Rest
-                  </button>
+                <div class="inline-row">
+                  <input id="custom-cli-input" type="text" placeholder="e.g. aichat or python my_agent.py" />
+                  <button type="button" id="custom-test-btn" class="btn-secondary">Test</button>
                 </div>
-              </section>
-
-              <!-- Live Slide Thumbnails (appear as Slide 1, 2, 3... finish!) -->
-              <section id="preview-section" class="preview-section" hidden>
-                <div class="sheet-head">
-                  <span class="section-label">Rendered Live (click to focus)</span>
-                  <span id="preview-count" class="muted-meta"></span>
-                </div>
-                <div id="preview-strip" class="preview-strip"></div>
-              </section>
-
-              <!-- Compact Collapsible Agent Log -->
-              <details id="dialogue-details" class="dialogue-details" hidden>
-                <summary>Agent Activity Log</summary>
-                <section id="dialogue-section" class="dialogue-section">
-                  <div id="prompt-feed" class="prompt-feed"></div>
-                </section>
-              </details>
-            </section>
-
-            <!-- STEP 4: POST-GENERATION FEEDBACK, CONFIGURABLE ELEMENTS & AI RECOMMENDATIONS -->
-            <section id="step-4" class="wizard-pane" hidden>
-              <div class="step-intro">
-                <div class="sheet-head">
-                  <div>
-                    <p class="eyebrow">04 / Feedback &amp; Refinement</p>
-                    <h2 class="step-head">Critique, tweak, or elevate</h2>
-                  </div>
-                  <button type="button" id="refine-adjust-look-btn" class="link-btn">
-                    Switch Look
-                  </button>
-                </div>
+                <p id="custom-test-status" class="helper-text"></p>
               </div>
 
-              <section id="refine-overview" class="preview-section" hidden>
-                <div class="sheet-head">
-                  <span class="section-label">Your Deck (click to focus in PowerPoint)</span>
-                  <span id="refine-count" class="muted-meta"></span>
+              <!-- External Agent (MCP) Instructions -->
+              <div id="panel-mcp" class="sub-panel" hidden>
+                <ol class="setup-steps">
+                  <li>Add this local MCP address to your AI agent (Claude Code, Codex, Cursor, OpenCode, etc.):</li>
+                </ol>
+                <div class="code-row">
+                  <code id="mcp-url">http://127.0.0.1:3444/mcp</code>
+                  <button type="button" id="mcp-copy-url" class="btn-secondary btn-sm">Copy URL</button>
                 </div>
-                <div id="refine-preview-strip" class="refine-thumb-grid"></div>
-              </section>
+                <pre id="mcp-stdio-snippet" class="snippet-code"></pre>
+                <div class="row-wrap">
+                  <button type="button" id="mcp-copy-json" class="link-btn">Copy JSON config</button>
+                </div>
 
-              <!-- Live Interactive Controls mounted from rendered slides -->
-              <section id="actions-section" class="actions-section" hidden>
-                <div class="section-label">Slide Actions</div>
-                <div id="actions-list" class="actions-list"></div>
-              </section>
-
-              <!-- AI Partner Critique & Live PowerPoint Visual QA -->
-              <section id="recommend-section" class="recommend-section">
-                <div class="sheet-head">
-                  <span class="section-label">Partner Critique &amp; QA</span>
-                  <div class="row-actions">
-                    <button type="button" id="visual-qa-btn" class="btn-outline btn-xs">
-                      Visual QA (PPT)
-                    </button>
-                    <button type="button" id="get-recommendations-btn" class="btn-outline btn-xs">
-                      AI Critique
-                    </button>
-                  </div>
+                <ol class="setup-steps" start="2">
+                  <li>Paste this instruction into your agent so it reads the skill and starts listening:</li>
+                </ol>
+                <div class="helper-text" id="mcp-skill-path">Skill path: skills/openui-powerpoint/SKILL.md</div>
+                <div class="row-wrap">
+                  <button type="button" id="mcp-copy-skill-start" class="btn-primary btn-sm">Copy Skill &amp; Start Listening</button>
+                  <button type="button" id="mcp-copy-nudge" class="btn-secondary btn-sm">Copy Wake-Up Nudge</button>
                 </div>
-                <div id="recommend-status" class="muted-meta">
-                  Inspect real PowerPoint screenshots for overlap/overflow, or request strategic critique.
-                </div>
-                <div id="visual-qa-results" class="visual-qa-results" hidden></div>
-                <div id="recommendations-list" class="recommendations-list"></div>
-              </section>
-
-              <!-- Configurable Elements Cheat-Sheet -->
-              <div class="elements-wrap">
-                <span class="micro-label">What you can change (click to insert)</span>
-                <div id="element-chips" class="element-chips">
-                  <button type="button" class="el-chip" data-insert="Sharpen all slide headlines into bolder assertions: ">Headlines</button>
-                  <button type="button" class="el-chip" data-insert="Deepen evidence, numbers, and trade-offs on: ">Depth &amp; Evidence</button>
-                  <button type="button" class="el-chip" data-insert="Change palette to ">Palette</button>
-                  <button type="button" class="el-chip" data-insert="Switch typography to ">Typography</button>
-                  <button type="button" class="el-chip" data-insert="Make whitespace more airy">Whitespace</button>
-                  <button type="button" class="el-chip" data-insert="Upgrade charts and tables on: ">Charts &amp; Tables</button>
-                  <button type="button" class="el-chip" data-insert="Redesign this slide to be cleaner and sharper">Redesign Slide</button>
-                  <button type="button" class="el-chip" data-insert="Add a new slide covering ">Add Slide</button>
-                  <button type="button" class="el-chip" data-insert="Edit slide 1 to change ">Edit Number</button>
-                </div>
+                <p class="helper-text">
+                  Once your agent confirms it is listening to the bridge, switch to <strong>Generate</strong> and type your request. If it stops replying, paste the <strong>Wake-Up Nudge</strong> back into your agent.
+                </p>
+                <p id="mcp-copy-status" class="helper-text status-ok"></p>
               </div>
+            </div>
 
-              <!-- Feedback Prompt Composer -->
-              <div class="refine-composer">
-                <textarea
-                  id="refine-prompt"
-                  rows="3"
-                  placeholder="Describe any content, data, or style change — pure visual tweaks apply instantly at 0 tokens..."
-                ></textarea>
-                <button type="button" id="refine-send-btn" class="btn-solid">
-                  Apply Feedback
-                </button>
-              </div>
-            </section>
-          </div>
-
-          <!-- Persistent Sequential Arrow Dock -->
-          <footer class="wizard-dock">
-            <div id="status-line" class="status-line">Ready.</div>
-            <div class="dock-nav">
-              <button type="button" id="wizard-prev-btn" class="btn-outline" disabled>
-                ← Back
-              </button>
-              <span id="wizard-step-counter" class="step-counter">1 / 4</span>
-              <button type="button" id="wizard-next-btn" class="btn-solid">
-                Look &amp; Style →
+            <div class="pane-footer">
+              <button type="button" id="go-preview-btn" class="btn-primary btn-full">
+                Continue to Preview →
               </button>
             </div>
-          </footer>
+          </section>
+
+          <!-- WINDOW 2: PREVIEW -->
+          <section id="win-preview" class="window-pane" role="tabpanel" aria-labelledby="tab-preview" hidden>
+            <div class="pane-head">
+              <h1 class="pane-title">Preview</h1>
+              <p class="pane-desc">Click any style tile to preview full slides inside PowerPoint. Label Elements is on so you always know what to ask for.</p>
+            </div>
+
+            <!-- Category filter + Thumbnail Tile Grid -->
+            <div class="card">
+              <div class="card-head">
+                <span class="card-label">Choose a Style</span>
+                <button type="button" id="preview-all-btn" class="btn-secondary btn-sm">
+                  Preview All in PowerPoint
+                </button>
+              </div>
+              <div id="style-cat-tabs" class="pill-group" role="tablist">
+                <button type="button" class="mini-pill active" data-cat="all">All</button>
+                <button type="button" class="mini-pill" data-cat="bold">Bold &amp; Playful</button>
+                <button type="button" class="mini-pill" data-cat="sketch">Sketch</button>
+                <button type="button" class="mini-pill" data-cat="editorial">Editorial</button>
+                <button type="button" class="mini-pill" data-cat="corporate">Executive</button>
+              </div>
+              <div id="style-thumb-grid" class="style-thumb-grid"></div>
+
+              <!-- Section Hopper Bar (appears after Preview All) -->
+              <div id="section-hopper" class="section-hopper" hidden>
+                <div class="hopper-bar">
+                  <button type="button" id="hop-prev-btn" class="icon-btn" aria-label="Previous style section">‹</button>
+                  <span id="hop-label" class="hopper-label">Style 1 / 6</span>
+                  <button type="button" id="hop-next-btn" class="icon-btn" aria-label="Next style section">›</button>
+                </div>
+                <div id="hop-pills" class="pill-group"></div>
+              </div>
+            </div>
+
+            <!-- Big Live Preview with Curved Loopy Element Labels (ON by default) -->
+            <div class="card">
+              <div class="preview-header">
+                <span id="preview-style-name" class="card-label">Burn The Chat</span>
+                <div class="preview-controls">
+                  <div class="flipper">
+                    <button type="button" id="preview-prev-btn" class="icon-btn btn-xs" aria-label="Previous sample slide">‹</button>
+                    <span id="preview-slide-label" class="flip-text">1/4 · Cover</span>
+                    <button type="button" id="preview-next-btn" class="icon-btn btn-xs" aria-label="Next sample slide">›</button>
+                  </div>
+                  <label class="toggle-chip" title="Show curved arrows naming every element on the slide">
+                    <input type="checkbox" id="label-elements-toggle" checked />
+                    <span>Label Elements</span>
+                  </label>
+                </div>
+              </div>
+              <div id="style-preview-svg" class="style-preview-svg"></div>
+
+              <!-- Selected Element Tuner -->
+              <div class="element-tuner">
+                <div id="element-picker-row" class="pill-group"></div>
+                <div class="tuner-detail">
+                  <div class="tuner-meta">
+                    <strong id="selected-element-name">Title Text</strong>
+                    <span id="selected-element-desc" class="helper-text">Click any labeled arrow above or pick an element to cycle options.</span>
+                  </div>
+                  <div class="tuner-controls">
+                    <button type="button" id="element-preset-prev" class="icon-btn btn-xs" aria-label="Previous element option">‹</button>
+                    <span id="element-preset-val" class="tuner-val">Default</span>
+                    <button type="button" id="element-preset-next" class="icon-btn btn-xs" aria-label="Next element option">›</button>
+                    <input type="color" id="element-color-input" class="color-swatch-input" title="Customize color for this element" aria-label="Element color" />
+                    <button type="button" id="element-color-reset" class="link-btn" title="Reset element color">Reset</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Complementary Color Palette & Font Palette Carousels (NO Invert!) -->
+            <div class="card">
+              <div class="carousel-block">
+                <div class="card-head">
+                  <span class="card-label">Color Palette</span>
+                  <span id="palette-count-label" class="muted-meta">1 / 37</span>
+                </div>
+                <div class="carousel-row">
+                  <button type="button" id="palette-prev-btn" class="icon-btn" aria-label="Previous color palette">‹</button>
+                  <div class="carousel-mid">
+                    <div id="palette-swatches" class="swatch-strip"></div>
+                    <span id="palette-name" class="carousel-name">Warm Linen</span>
+                  </div>
+                  <button type="button" id="palette-next-btn" class="icon-btn" aria-label="Next color palette">›</button>
+                </div>
+              </div>
+
+              <div class="carousel-divider"></div>
+
+              <div class="carousel-block">
+                <div class="card-head">
+                  <span class="card-label">Font Palette</span>
+                  <span id="font-count-label" class="muted-meta">1 / 16</span>
+                </div>
+                <div class="carousel-row">
+                  <button type="button" id="font-prev-btn" class="icon-btn" aria-label="Previous font palette">‹</button>
+                  <div class="carousel-mid">
+                    <span id="font-name" class="carousel-name">Georgia + Segoe UI</span>
+                  </div>
+                  <button type="button" id="font-next-btn" class="icon-btn" aria-label="Next font palette">›</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Synced Style Prompt Preview -->
+            <div class="card">
+              <div class="card-head">
+                <label class="toggle-chip" for="sync-style-toggle">
+                  <input type="checkbox" id="sync-style-toggle" checked />
+                  <span>Sync Style to Prompt</span>
+                </label>
+                <span class="muted-meta">Live</span>
+              </div>
+              <p id="synced-style-preview" class="synced-preview"></p>
+              <p class="helper-text">
+                These presets are starting points — you can also customize any element, color, or font directly in your prompt.
+              </p>
+            </div>
+
+            <div class="pane-footer">
+              <button type="button" id="go-generate-btn" class="btn-primary btn-full">
+                Continue to Generate →
+              </button>
+            </div>
+          </section>
+
+          <!-- WINDOW 3: GENERATE (with Live Progress, Auto-QA & Integrated Feedback) -->
+          <section id="win-generate" class="window-pane" role="tabpanel" aria-labelledby="tab-generate" hidden>
+            <div class="pane-head">
+              <h1 class="pane-title">Generate</h1>
+              <p class="pane-desc">Describe what you want to say. Visual style never overrides your voice or structure.</p>
+            </div>
+
+            <!-- Synced Style Summary Strip -->
+            <div id="gen-style-strip" class="style-strip">
+              <div class="style-strip-copy">
+                <span class="strip-kicker">Synced Visual Style</span>
+                <span id="gen-style-text" class="strip-text"></span>
+              </div>
+              <button type="button" id="gen-style-edit-btn" class="link-btn">Change</button>
+            </div>
+
+            <!-- Main Content Prompt Composer -->
+            <div class="card">
+              <label class="card-label" for="agent-prompt">Your Presentation Request</label>
+              <textarea
+                id="agent-prompt"
+                rows="4"
+                placeholder="Tell OpenUI what this deck should cover, who it's for, or what slide to edit..."
+              ></textarea>
+
+              <div class="card-head compact-head">
+                <span class="field-label">Slide Count</span>
+                <div id="slide-count-pills" class="pill-group">
+                  <button type="button" class="mini-pill active" data-slide-count="auto">Auto</button>
+                  <button type="button" class="mini-pill" data-slide-count="3">3</button>
+                  <button type="button" class="mini-pill" data-slide-count="4">4</button>
+                  <button type="button" class="mini-pill" data-slide-count="5">5</button>
+                  <button type="button" class="mini-pill" data-slide-count="6">6</button>
+                  <button type="button" class="mini-pill" data-slide-count="8">8</button>
+                </div>
+              </div>
+
+              <div id="locked-brief-pill" class="locked-pill" hidden>
+                <span id="locked-brief-text"></span>
+                <button type="button" id="locked-brief-clear" class="link-btn">Clear</button>
+              </div>
+
+              <div class="action-row">
+                <button type="button" id="clarify-btn" class="btn-secondary">Clarify First</button>
+                <button type="button" id="generate-btn" class="btn-primary">Generate Slides</button>
+              </div>
+            </div>
+
+            <!-- Inline Intent Clarification (never called "Grill Me") -->
+            <div id="clarify-card" class="card clarify-card" hidden>
+              <div class="card-head">
+                <span id="clarify-step-label" class="card-label">Quick Question</span>
+                <button type="button" id="clarify-skip-btn" class="link-btn">Skip &amp; Generate</button>
+              </div>
+              <p id="clarify-question" class="clarify-question"></p>
+              <div id="clarify-options" class="clarify-options"></div>
+              <div class="inline-row">
+                <input id="clarify-custom-input" type="text" placeholder="Or type your own answer..." />
+                <button type="button" id="clarify-custom-send" class="btn-secondary">Reply</button>
+              </div>
+            </div>
+
+            <!-- Trace-Style Live Progress Panel (Zero Timeouts) -->
+            <div id="progress-panel" class="card progress-panel" hidden>
+              <div class="progress-top">
+                <div class="progress-label-wrap">
+                  <span id="stream-mascot" class="stream-mascot" data-mood="working"></span>
+                  <span id="progress-label" class="progress-label">Starting...</span>
+                </div>
+                <div class="progress-right">
+                  <span id="progress-elapsed" class="muted-meta">0s</span>
+                  <button type="button" id="progress-cancel-btn" class="link-btn">Stop</button>
+                </div>
+              </div>
+              <div class="progress-track"><div class="progress-fill"></div></div>
+              <div id="phase-steps" class="phase-steps">
+                <span class="phase-step" data-phase="1">1. Content plan</span>
+                <span class="phase-step" data-phase="2">2. Layout plan</span>
+                <span class="phase-step" data-phase="3">3. Slide-by-slide</span>
+                <span class="phase-step" data-phase="4">4. Auto layout check</span>
+              </div>
+              <div id="thesis-card" class="thesis-box" hidden>
+                <span class="strip-kicker">Core Message</span>
+                <p id="thesis-text" class="thesis-text"></p>
+              </div>
+              <div id="plan-checklist" class="plan-checklist" hidden></div>
+              <pre id="thought-stream" class="thought-stream" hidden></pre>
+              <div id="qa-status-line" class="helper-text" hidden></div>
+              <div id="error-box" class="error-box" hidden></div>
+            </div>
+
+            <!-- Live Rendered Slide Strip -->
+            <div id="preview-section" class="card" hidden>
+              <div class="card-head">
+                <span class="card-label">Slides in PowerPoint</span>
+                <span id="preview-count" class="muted-meta"></span>
+              </div>
+              <div id="preview-strip" class="preview-strip"></div>
+            </div>
+
+            <!-- Post-Generation Feedback Section (appears once slides exist) -->
+            <section id="feedback-section" class="card feedback-card" hidden>
+              <div class="card-head">
+                <h2 class="card-label">Feedback</h2>
+                <span class="muted-meta">Overrides style above if changed</span>
+              </div>
+              <textarea
+                id="feedback-prompt"
+                rows="3"
+                placeholder="Ask to revise content, swap slides, or tweak any element, color, or font..."
+              ></textarea>
+
+              <details id="feedback-tuner-details" class="collapsible">
+                <summary>Change Style, Palette, Fonts, or Element Color</summary>
+                <div class="collapsible-body">
+                  <div class="field-group">
+                    <label class="field-label" for="fb-style-select">Style Preset</label>
+                    <select id="fb-style-select" class="select-full"></select>
+                  </div>
+                  <div class="carousel-row compact-carousel">
+                    <button type="button" id="fb-palette-prev" class="icon-btn btn-xs" aria-label="Previous feedback palette">‹</button>
+                    <span id="fb-palette-name" class="carousel-name">Palette</span>
+                    <button type="button" id="fb-palette-next" class="icon-btn btn-xs" aria-label="Next feedback palette">›</button>
+                  </div>
+                  <div class="carousel-row compact-carousel">
+                    <button type="button" id="fb-font-prev" class="icon-btn btn-xs" aria-label="Previous feedback font">‹</button>
+                    <span id="fb-font-name" class="carousel-name">Font</span>
+                    <button type="button" id="fb-font-next" class="icon-btn btn-xs" aria-label="Next feedback font">›</button>
+                  </div>
+                  <div class="inline-row">
+                    <select id="fb-element-select" class="select-full">
+                      <option value="accent">Accent Bar / Mark</option>
+                      <option value="title">Title Text</option>
+                      <option value="surface">Surface Card</option>
+                      <option value="margin">Slide Background</option>
+                      <option value="subtitle">Body Text Ink</option>
+                    </select>
+                    <input type="color" id="fb-element-color" class="color-swatch-input" value="#E04819" aria-label="Feedback element color" />
+                    <button type="button" id="fb-element-apply-btn" class="btn-secondary btn-sm">Add</button>
+                  </div>
+                </div>
+              </details>
+
+              <button type="button" id="feedback-send-btn" class="btn-primary btn-full">
+                Apply Feedback
+              </button>
+            </section>
+
+            <!-- Quiet Advanced Drawer (DESIGN.md, Brand Library, Icons, Raw Source) -->
+            <details class="collapsible advanced-drawer">
+              <summary>Brand DESIGN.md &amp; Advanced Tools</summary>
+              <div class="collapsible-body">
+                <div class="field-group">
+                  <label class="field-label" for="brand-search">134 Brand DESIGN.md Presets</label>
+                  <input id="brand-search" type="search" placeholder="Search (mckinsey, linear, ferrari, wired...)" />
+                  <div id="brand-pills" class="brand-pills"></div>
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="design-md-input">Paste Custom DESIGN.md</label>
+                  <textarea id="design-md-input" rows="3" placeholder="Paste any DESIGN.md markdown..."></textarea>
+                  <div class="row-wrap">
+                    <button type="button" id="design-md-apply" class="btn-secondary btn-sm">Apply DESIGN.md</button>
+                    <button type="button" id="copy-skill-btn" class="btn-secondary btn-sm">Copy SKILL.md</button>
+                    <button type="button" id="deck-clear-btn" class="btn-secondary btn-sm">Clear Slides</button>
+                  </div>
+                  <p id="design-md-status" class="helper-text"></p>
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="raw-source">OpenUI Lang Source</label>
+                  <textarea id="raw-source" rows="4" spellcheck="false"></textarea>
+                  <button type="button" id="raw-render" class="btn-secondary btn-sm">Render Source</button>
+                </div>
+                <div class="field-group">
+                  <div class="card-head compact-head">
+                    <label class="field-label" for="icon-search">Optional Manual Icons</label>
+                    <span id="icon-status" class="muted-meta">22,246 SVG</span>
+                  </div>
+                  <div class="inline-row">
+                    <input id="icon-search" type="search" placeholder="Filter icons..." />
+                    <select id="icon-library" class="select-sm">
+                      <option value="lucide">Lucide</option>
+                      <option value="tabler">Tabler</option>
+                      <option value="ph">Phosphor</option>
+                      <option value="simple-icons">Brands</option>
+                    </select>
+                  </div>
+                  <div id="icon-grid" class="icon-grid"></div>
+                </div>
+              </div>
+            </details>
+          </section>
         </main>
+
+        <!-- Minimal Status Footer -->
+        <footer class="footer-bar">
+          <span id="status-line" class="status-line">Ready.</span>
+        </footer>
       </div>
     </div>
-
     <script type="module" src="/src/taskpane/main.ts"></script>
   </body>
 </html>

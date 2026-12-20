@@ -100,6 +100,14 @@ const ORTHOGONAL_PALETTE_MATCHERS: Array<[RegExp, string]> = [
   [/\bcatppuccin\b|\bmocha\b/i, "catppuccin-mocha"],
   [/\bone\s*dark\b/i, "one-dark-pro"],
   [/\bsky\s+palette\b|\bicy\s+sky\b/i, "neobrutalism-sky"],
+  [/\bsage\s+charcoal\b|\bsage\s+paper\b/i, "sage-charcoal"],
+  [/\bburgundy\b/i, "burgundy-editorial"],
+  [/\bslate\s+rose\b/i, "slate-rose"],
+  [/\bmatcha\b|\bkyoto\b/i, "kyoto-matcha"],
+  [/\bespresso\b/i, "espresso-cream"],
+  [/\bmarine\s+coral\b/i, "marine-coral"],
+  [/\bdesert\s+sand\b/i, "desert-sand"],
+  [/\bobsidian\s+mint\b/i, "obsidian-mint"],
 ];
 
 const EMPHASIS_MATCHERS: Array<[RegExp, EmphasisMark]> = [
@@ -112,6 +120,10 @@ const EMPHASIS_MATCHERS: Array<[RegExp, EmphasisMark]> = [
 ];
 
 const TYPO_MATCHERS: Array<[RegExp, TypographyId]> = [
+  [/\bfranklin\b/i, "classic-franklin"],
+  [/\btrebuchet\b|\bcalibri\b/i, "modern-trebuchet"],
+  [/\bcentury\s+gothic\b|\bgeometric\b/i, "geometric-century"],
+  [/\bbook\s+antiqua\b|\bantiqua\b/i, "editorial-antiqua"],
   [/\bgaramond\b|\bluxury\s+serif\b/i, "atelier-garamond"],
   [/\bpalatino\b|\bpoetic\s+serif\b/i, "japanese-palatino"],
   [/\bgeorgia\b|\beditorial\s+font\b|\bserif\b/i, "editorial-serif"],
@@ -266,15 +278,6 @@ export function parseStyleOverridePrompt(
       appliedSummary.push(`Emphasis: ${mark}`);
       break;
     }
-  }
-
-  // 10. Excalidraw-style dark inversion
-  if (/\b(invert\s+dark|flip\s+dark|invert\s+polarity|auto\s+dark)\b/i.test(trimmed)) {
-    patch.darkInvert = true;
-    appliedSummary.push("Dark Invert: on");
-  } else if (/\b(undo\s+invert|disable\s+invert|normal\s+polarity)\b/i.test(trimmed)) {
-    patch.darkInvert = false;
-    appliedSummary.push("Dark Invert: off");
   }
 
   return {

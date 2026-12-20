@@ -13,6 +13,8 @@ import {
   runLocalCli,
   runMasterPlan,
   runSingleSlideTurn,
+  testCustomCliCommand,
+  type ApiFormat,
   type EngineDetectionResult,
   type EngineModelsResult,
   type GrillTurnMessage,
@@ -50,8 +52,81 @@ import {
 } from "../themes/designSystems.ts";
 import { ELEMENT_VOCABULARY } from "../themes/styleSpec.ts";
 
+const CONFIG_DIR = path.join(os.homedir(), ".openui-for-powerpoint");
+const CONFIG_PATH = path.join(CONFIG_DIR, "config.json");
+
+function loadSavedMcpPort(): number {
+  if (process.env.OPENUI_PPT_MCP_PORT) {
+    const envPort = Number(process.env.OPENUI_PPT_MCP_PORT);
+    if (Number.isInteger(envPort) && envPort >= 1024 && envPort <= 65535) return envPort;
+  }
+  try {
+    if (fs.existsSync(CONFIG_PATH)) {
+      const cfg = JSON.parse(fs.readFileSync(CONFIG_PATH, "utf8")) as { mcpPort?: number };
+      if (typeof cfg.mcpPort === "number" && Number.isInteger(cfg.mcpPort) && cfg.mcpPort >= 1024 && cfg.mcpPort <= 65535) {
+        return cfg.mcpPort;
+      }
+    }
+  } catch {
+    // ignore corrupt config
+  }
+  return 3444;
+}
+
+function saveMcpPort(port: number): void {
+  try {
+    fs.mkdirSync(CONFIG_DIR, { recursive: true });
+    fs.writeFileSync(CONFIG_PATH, JSON.stringify({ mcpPort: port }, null, 2), "utf8");
+  } catch {
+    // ignore write failures
+  }
+}
+
 const HTTPS_PORT = Number(process.env.OPENUI_PPT_HTTPS_PORT || 3443);
-const MCP_HTTP_PORT = Number(process.env.OPENUI_PPT_MCP_PORT || 3444);
+let activeMcpPort = loadSavedMcpPort();
+let mcpServerRef: http.Server | null = null;
+
+function resolveSkillFilePath(): string {
+  const here = import.meta.dirname;
+  const p1 = path.resolve(here, "skills", "openui-powerpoint", "SKILL.md");
+  if (fs.existsSync(p1)) return p1;
+  const p2 = path.resolve(here, "../skills/openui-powerpoint/SKILL.md");
+  if (fs.existsSync(p2)) return p2;
+  return p1;
+}
+
+function parseApiFormat(raw: unknown): ApiFormat {
+  if (raw === "responses" || raw === "anthropic") return raw;
+  return "chat_completions";
+}
+
+function rebindMcpServer(newPort: number): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const nextServer = http.createServer((req, res) => {
+      void handleRequest(req, res, false);
+    });
+    const onErr = (err: Error) => {
+      reject(err);
+    };
+    nextServer.once("error", onErr);
+    nextServer.listen(newPort, "127.0.0.1", () => {
+      nextServer.removeListener("error", onErr);
+      const old = mcpServerRef;
+      mcpServerRef = nextServer;
+      activeMcpPort = newPort;
+      saveMcpPort(newPort);
+      if (old) {
+        try {
+          old.close();
+        } catch {
+          // ignore
+        }
+      }
+      console.log(`MCP HTTP server rebound to http://127.0.0.1:${newPort}/mcp`);
+      resolve();
+    });
+  });
+}
 
 function resolveDistDir(): string {
   const here = import.meta.dirname;
@@ -119,7 +194,7 @@ async function handleMcpHttp(
     sendJson(res, 200, {
       name: "openui-for-powerpoint",
       transport: "streamable-http",
-      endpoint: `http://127.0.0.1:${MCP_HTTP_PORT}/mcp`,
+      endpoint: `http://127.0.0.1:${activeMcpPort}/mcp`,
       status: bridge.getStatusSnapshot(),
     });
     return;
@@ -319,7 +394,63 @@ async function handleRequest(
     sendJson(res, 200, {
       ...bridge.getStatusSnapshot(),
       defaultEngine: engines.defaultEngine,
+      mcpPort: activeMcpPort,
+      httpsPort: HTTPS_PORT,
+      endpoint: `http://127.0.0.1:${activeMcpPort}/mcp`,
+      skillPath: resolveSkillFilePath(),
     });
+    return;
+  }
+
+  if (urlPath === "/api/config/port" && req.method === "POST") {
+    try {
+      const body = (await readJsonBody(req)) as { port?: number };
+      const port = Number(body.port);
+      if (!Number.isInteger(port) || port < 1024 || port > 65535 || port === HTTPS_PORT) {
+        sendJson(res, 400, {
+          ok: false,
+          error: `Choose a valid port between 1024 and 65535 (not ${HTTPS_PORT}).`,
+        });
+        return;
+      }
+      if (port === activeMcpPort) {
+        sendJson(res, 200, {
+          ok: true,
+          mcpPort: activeMcpPort,
+          endpoint: `http://127.0.0.1:${activeMcpPort}/mcp`,
+          unchanged: true,
+        });
+        return;
+      }
+      try {
+        await rebindMcpServer(port);
+        sendJson(res, 200, {
+          ok: true,
+          mcpPort: activeMcpPort,
+          endpoint: `http://127.0.0.1:${activeMcpPort}/mcp`,
+        });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        const friendly = /EADDRINUSE/i.test(msg)
+          ? `Port ${port} is already in use by another app. Try ${port + 1} or leave it on ${activeMcpPort}.`
+          : msg;
+        sendJson(res, 409, { ok: false, error: friendly });
+      }
+    } catch {
+      sendJson(res, 400, { ok: false, error: "Invalid JSON" });
+    }
+    return;
+  }
+
+  if (urlPath === "/api/test-cli" && req.method === "POST") {
+    try {
+      const body = (await readJsonBody(req)) as { command?: string };
+      const cmd = typeof body.command === "string" ? body.command.trim() : "";
+      const result = await testCustomCliCommand(cmd);
+      sendJson(res, result.ok ? 200 : 400, result);
+    } catch (err) {
+      sendJson(res, 500, { ok: false, output: (err as Error).message });
+    }
     return;
   }
 
@@ -520,17 +651,140 @@ async function handleRequest(
 
   if (urlPath === "/api/api-models" && req.method === "POST") {
     try {
-      const body = (await readJsonBody(req)) as { baseUrl?: string; apiKey?: string };
+      const body = (await readJsonBody(req)) as {
+        baseUrl?: string;
+        apiKey?: string;
+        apiFormat?: ApiFormat;
+      };
       const baseUrl = typeof body.baseUrl === "string" ? body.baseUrl.trim() : "";
       const apiKey = typeof body.apiKey === "string" ? body.apiKey.trim() : "";
+      const apiFormat = parseApiFormat(body.apiFormat);
       if (!baseUrl) {
         sendJson(res, 400, { error: "Missing 'baseUrl'." });
         return;
       }
-      const models = await listRemoteApiModels(baseUrl, apiKey);
+      const models = await listRemoteApiModels(baseUrl, apiKey, apiFormat);
       sendJson(res, 200, { ok: true, models });
     } catch (err) {
       sendJson(res, 500, { error: (err as Error).message || "Failed to list API models." });
+    }
+    return;
+  }
+
+  if (urlPath === "/api/auto-qa" && req.method === "POST") {
+    try {
+      const body = (await readJsonBody(req)) as {
+        snapshot?: PresentationSnapshot;
+        currentSource?: string;
+        engine?: LocalEngineId;
+        activeStyleId?: string;
+        model?: string;
+        effort?: ReasoningEffort;
+        customCommand?: string;
+        apiBaseUrl?: string;
+        apiKey?: string;
+        apiFormat?: ApiFormat;
+      };
+      const check = await bridge.inspectVisuals({
+        maxSlides: 12,
+        includeImages: false,
+        snapshot: body.snapshot,
+      });
+      if (!check.ok || check.totalIssues === 0) {
+        sendJson(res, 200, {
+          ok: true,
+          fixed: false,
+          issueCount: 0,
+          summary: check.summary || "Layout check passed — zero overlap or overflow.",
+        });
+        return;
+      }
+
+      const issueLines: string[] = [];
+      for (const s of check.slides) {
+        for (const issue of s.issues) {
+          issueLines.push(`Slide ${s.slideIndex + 1}: ${issue}`);
+        }
+      }
+      const source = (body.currentSource || bridge.source || "").trim();
+      const resolvedEngine = await resolveTargetEngine(body.engine);
+      if (!source || resolvedEngine === "mcp") {
+        sendJson(res, 200, {
+          ok: true,
+          fixed: false,
+          issueCount: check.totalIssues,
+          issues: issueLines,
+          summary: `Detected ${check.totalIssues} layout issue(s).`,
+        });
+        return;
+      }
+
+      bridge.broadcastEvent({
+        type: "cli_progress",
+        phase: "generating",
+        complete: false,
+        message: `Phase 4/4 — Auto layout check found ${check.totalIssues} issue(s); tightening slides...`,
+        toolName: resolvedEngine,
+        timestamp: Date.now(),
+      });
+
+      const ollamaEngine = cachedEngines?.engines.find((e) => e.id === "ollama");
+      const lmStudioEngine = cachedEngines?.engines.find((e) => e.id === "lmstudio");
+      const repair = await runLocalCli({
+        engine: resolvedEngine,
+        prompt: "Tighten copy and simplify layouts ONLY on the flagged slides to eliminate all overlap, overflow, and out-of-bounds issues while preserving every key fact and visual style.",
+        targetScope: "new_deck",
+        activeStyleId: body.activeStyleId,
+        model: body.model,
+        effort: body.effort,
+        customCommand: body.customCommand,
+        apiBaseUrl: body.apiBaseUrl,
+        apiKey: body.apiKey,
+        apiFormat: parseApiFormat(body.apiFormat),
+        ollamaModel: ollamaEngine?.command,
+        lmStudioModel: lmStudioEngine?.command,
+        currentSource: source,
+        refinementFeedback: {
+          issues: issueLines.slice(0, 12),
+          previousOpenUi: source,
+        },
+      });
+      if (repair.kind === "openui" && repair.openui.trim()) {
+        bridge.setSource(repair.openui);
+        bridge.broadcastEvent({
+          type: "stream_live",
+          openui: repair.openui,
+          targetMode: "replace",
+          complete: true,
+          toolName: "auto_qa_repair",
+          timestamp: Date.now(),
+        });
+        bridge.broadcastEvent({
+          type: "cli_progress",
+          phase: "done",
+          complete: true,
+          message: `Phase 4/4 — Auto layout check resolved ${check.totalIssues} issue(s).`,
+          toolName: resolvedEngine,
+          timestamp: Date.now(),
+        });
+        sendJson(res, 200, {
+          ok: true,
+          fixed: true,
+          issueCount: check.totalIssues,
+          issues: issueLines,
+          summary: `Auto-fixed ${check.totalIssues} layout issue(s).`,
+        });
+        return;
+      }
+      sendJson(res, 200, {
+        ok: true,
+        fixed: false,
+        issueCount: check.totalIssues,
+        issues: issueLines,
+        summary: `Checked ${check.slideCount} slide(s).`,
+      });
+    } catch (err) {
+      sendJson(res, 500, { ok: false, error: (err as Error).message });
     }
     return;
   }
@@ -584,6 +838,7 @@ async function handleRequest(
         customCommand?: string;
         apiBaseUrl?: string;
         apiKey?: string;
+        apiFormat?: ApiFormat;
         presentationContext?: PresentationSnapshot;
       };
       const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
@@ -626,6 +881,7 @@ async function handleRequest(
             typeof body.customCommand === "string" ? body.customCommand : undefined,
           apiBaseUrl: typeof body.apiBaseUrl === "string" ? body.apiBaseUrl : undefined,
           apiKey: typeof body.apiKey === "string" ? body.apiKey : undefined,
+          apiFormat: parseApiFormat(body.apiFormat),
           presentationContext: enrichedCtx,
           ollamaModel: ollamaEngine?.command,
           lmStudioModel: lmStudioEngine?.command,
@@ -725,6 +981,7 @@ async function handleRequest(
           typeof body.customCommand === "string" ? body.customCommand : undefined,
         apiBaseUrl: typeof body.apiBaseUrl === "string" ? body.apiBaseUrl : undefined,
         apiKey: typeof body.apiKey === "string" ? body.apiKey : undefined,
+        apiFormat: parseApiFormat((body as { apiFormat?: ApiFormat }).apiFormat),
         ollamaModel: ollamaEngine?.command,
         lmStudioModel: lmStudioEngine?.command,
         signal: controller.signal,
@@ -797,6 +1054,7 @@ async function handleRequest(
         typeof body.apiKey === "string" && body.apiKey.trim()
           ? body.apiKey.trim()
           : undefined;
+      const apiFormat = parseApiFormat((body as { apiFormat?: ApiFormat }).apiFormat);
       const model =
         typeof body.model === "string" && body.model.trim() ? body.model.trim() : undefined;
       const activeStyleId =
@@ -972,8 +1230,8 @@ async function handleRequest(
         "thinking",
         false,
         useTwoPhase
-          ? "Architecting strategy (SCQA + Minto Pyramid)..."
-          : undefined,
+          ? "Phase 1/4 — Planning content, narrative flow, and key points..."
+          : "Planning your update...",
       );
       const heartbeat = setInterval(() => {
         if (controller.signal.aborted || activeCliRun?.id !== runId) {
@@ -999,6 +1257,7 @@ async function handleRequest(
               customCommand,
               apiBaseUrl,
               apiKey,
+              apiFormat,
               ollamaModel: ollamaEngine?.command,
               lmStudioModel: lmStudioEngine?.command,
               onThoughtChunk,
@@ -1015,7 +1274,7 @@ async function handleRequest(
               emitProgress(
                 "generating",
                 false,
-                `Strategy locked — authoring Slide 1/${masterPlan.slides.length}`,
+                `Phase 2/4 — Layout plan locked (${masterPlan.slides.length} slides). Starting Phase 3/4: Slide 1...`,
               );
 
               const assembledSlides: NamespacedSlide[] = [];
@@ -1044,6 +1303,7 @@ async function handleRequest(
                   customCommand,
                   apiBaseUrl,
                   apiKey,
+                  apiFormat,
                   ollamaModel: ollamaEngine?.command,
                   lmStudioModel: lmStudioEngine?.command,
                   onThoughtChunk,
@@ -1111,6 +1371,7 @@ async function handleRequest(
                         customCommand,
                         apiBaseUrl,
                         apiKey,
+                        apiFormat,
                         ollamaModel: ollamaEngine?.command,
                         lmStudioModel: lmStudioEngine?.command,
                         onThoughtChunk,
@@ -1235,6 +1496,7 @@ async function handleRequest(
             customCommand,
             apiBaseUrl,
             apiKey,
+            apiFormat,
             brief,
             currentSource: body.currentSource ?? bridge.source,
             presentationContext: enrichedCtx,
@@ -1293,6 +1555,7 @@ async function handleRequest(
                 customCommand,
                 apiBaseUrl,
                 apiKey,
+                apiFormat,
                 brief,
                 currentSource: body.currentSource ?? bridge.source,
                 presentationContext: enrichedCtx,
@@ -1485,12 +1748,12 @@ async function handleRequest(
   fs.createReadStream(filePath).pipe(res);
 }
 
-// 1. Local plain-HTTP MCP endpoint on 127.0.0.1:3444
-const mcpServer = http.createServer((req, res) => {
+// 1. Local plain-HTTP MCP endpoint (configurable port, default 3444)
+mcpServerRef = http.createServer((req, res) => {
   void handleRequest(req, res, false);
 });
-mcpServer.listen(MCP_HTTP_PORT, "127.0.0.1", () => {
-  console.log(`MCP HTTP server listening on http://127.0.0.1:${MCP_HTTP_PORT}/mcp`);
+mcpServerRef.listen(activeMcpPort, "127.0.0.1", () => {
+  console.log(`MCP HTTP server listening on http://127.0.0.1:${activeMcpPort}/mcp`);
 });
 
 // 2. HTTPS Add-in static + SSE + MCP server on 127.0.0.1:3443
@@ -1510,6 +1773,6 @@ if (fs.existsSync(keyPath) && fs.existsSync(crtPath)) {
   });
 } else {
   console.warn(
-    `Office dev certs not found in ${CERT_DIR}; HTTPS add-in server skipped (MCP HTTP still running on :${MCP_HTTP_PORT}).`,
+    `Office dev certs not found in ${CERT_DIR}; HTTPS add-in server skipped (MCP HTTP still running on :${activeMcpPort}).`,
   );
 }

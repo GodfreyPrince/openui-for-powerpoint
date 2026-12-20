@@ -54,22 +54,31 @@ describe("Zero-friction 4-step studio, X-Ray spec, overrides & slide-by-slide st
     expect(spec.compositionLabel).toContain("Neo-Brutalist");
   });
 
-  it("renders interactive X-Ray anatomy overlay callouts when showAnatomy is enabled", () => {
+  it("renders interactive Label Elements overlay callouts with curved SVG arrows when showAnatomy is enabled", () => {
     const style = resolveStyleConfig({ presetId: "burn-the-chat" });
     const slides = buildPreviewSlides(style);
     const plainSvg = renderSlideSvg(slides[1]);
     expect(plainSvg).not.toContain('class="anatomy-overlay"');
 
-    const xraySvg = renderSlideSvg(slides[1], { showAnatomy: true, style });
-    expect(xraySvg).toContain('class="anatomy-overlay"');
-    expect(xraySvg).toContain("01 WHITESPACE");
-    expect(xraySvg).toContain("02 CANVAS");
-    expect(xraySvg).toContain("03 HEADING");
-    expect(xraySvg).toContain("04 BODY");
-    expect(xraySvg).toContain("05 SURFACE");
-    expect(xraySvg).toContain("data-tweak=");
-    expect(xraySvg).toContain(style.typography.headingFont);
-    expect(xraySvg).toContain(style.palette.accent);
+    const labeledSvg = renderSlideSvg(slides[1], { showAnatomy: true, style });
+    expect(labeledSvg).toContain('class="anatomy-overlay"');
+    expect(labeledSvg).toContain('marker-end="url(#el-arrow-');
+    expect(labeledSvg).toContain('<path d="M ');
+    expect(labeledSvg).toContain('data-element="title"');
+    expect(labeledSvg).toContain('data-element="subtitle"');
+    expect(labeledSvg).toContain('data-element="surface"');
+    expect(labeledSvg).toContain('data-element="accent"');
+    expect(labeledSvg).toContain('data-element="margin"');
+    expect(labeledSvg).toContain("Title Text");
+    expect(labeledSvg).toContain("Subtitle &amp; Body");
+    expect(labeledSvg).toContain("Surface Card");
+    expect(labeledSvg).toContain("Accent Bar");
+    expect(labeledSvg).toContain("Footer &amp; Margin");
+    expect(labeledSvg).toContain("data-tweak=");
+    expect(labeledSvg).toContain(style.typography.headingFont);
+    expect(labeledSvg).toContain(style.palette.accent);
+    expect(labeledSvg).not.toContain("01 WHITESPACE");
+    expect(labeledSvg).not.toContain("02 CANVAS");
   });
 
   it("parses natural-language style overrides for colors, hex codes, fonts, density, polarity, and surface mode", () => {

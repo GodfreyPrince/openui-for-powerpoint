@@ -264,14 +264,105 @@ export const ELEMENT_VOCABULARY: ElementVocabularyItem[] = [
   { term: "sketch-roughness", group: "Texture", label: "Rough.js Sketch", description: "Hand-drawn wobbly ink lines & hachure chart fills.", samplePrompt: "Make it sketchy with hachure bars" },
   { term: "pattern-overlay", group: "Texture", label: "Canvas Pattern", description: "Subtle dot-matrix, drafting grid, scanlines, or warm paper grain.", samplePrompt: "Use dot-matrix grid background" },
   { term: "whitespace", group: "Texture", label: "Whitespace", description: "Compact data density vs balanced vs airy 72pt Ma margins.", samplePrompt: "Make whitespace airy" },
-  { term: "palette", group: "Color", label: "Palette", description: "Decoupled color scheme (Dracula, Nord, Solarized Light, Catppuccin, Sky, Yellow).", samplePrompt: "Use Solarized Light palette" },
+  { term: "palette", group: "Color", label: "Palette", description: "Complementary high-contrast color palette (37 curated themes).", samplePrompt: "Use Solarized Light palette" },
   { term: "chart-series", group: "Color", label: "Chart Palette", description: "5-series flat high-contrast bar palette vs peak+muted.", samplePrompt: "Switch accent to #5294FF cobalt" },
-  { term: "dark-invert", group: "Color", label: "Invert Polarity", description: "Excalidraw invert(93%) + hue-rotate(180°) dark-mode flip.", samplePrompt: "Invert dark mode" },
-  { term: "type-pairing", group: "Type", label: "Typography", description: "Georgia serif, Bahnschrift grotesk, Impact poster, Garamond, or Consolas mono.", samplePrompt: "Change typography to Consolas mono" },
+  { term: "type-pairing", group: "Type", label: "Typography", description: "16 PowerPoint-safe font pairings (Georgia, Franklin Gothic, Garamond, Century Gothic, Consolas...).", samplePrompt: "Change typography to Consolas mono" },
   { term: "emphasis-mark", group: "Marks", label: "Rough Mark", description: "Hand-drawn underline, highlighter wash, circle, box, or bracket on hero titles.", samplePrompt: "Add sketchy highlight mark on headlines" },
   { term: "illustration-slot", group: "Marks", label: "Spot Doodle", description: "Optional CC0-style vector spot illustration auto-recolored to your palette.", samplePrompt: "Add a clean hand-drawn sketch mark on the cover" },
-  { term: "content-voice", group: "Voice", label: "Content Voice", description: "Lockstep tone: crisp executive, whiteboard storyteller, or bold rebel manifesto.", samplePrompt: "Rewrite headlines with punchy rebel energy, zero jargon" },
 ];
+
+export type PreviewElementId = "title" | "subtitle" | "accent" | "surface" | "chart" | "margin";
+
+export interface PreviewElementMeta {
+  id: PreviewElementId;
+  label: string;
+  description: string;
+  /** Prompt token hint users can reference */
+  promptName: string;
+}
+
+export const PREVIEW_ELEMENTS: PreviewElementMeta[] = [
+  {
+    id: "title",
+    label: "Title Text",
+    description: "Heading font pairing, display weight, and accent mark",
+    promptName: "title text",
+  },
+  {
+    id: "subtitle",
+    label: "Subtitle & Body",
+    description: "Body font, ink color, and reading contrast",
+    promptName: "subtitle and body text",
+  },
+  {
+    id: "accent",
+    label: "Accent Bar / Mark",
+    description: "Accent color and hand-drawn emphasis style (underline, highlight, circle, box, bracket)",
+    promptName: "accent bar and title mark",
+  },
+  {
+    id: "surface",
+    label: "Surface Card",
+    description: "Card border geometry, era (sharp, rounded, sketchbook, dot-matrix), and fill color",
+    promptName: "surface cards and borders",
+  },
+  {
+    id: "chart",
+    label: "Chart & Table",
+    description: "Bar/table color palette, gridline weight, and data density",
+    promptName: "chart and table",
+  },
+  {
+    id: "margin",
+    label: "Footer & Margin",
+    description: "Outer margin whitespace (compact, balanced, airy) and canvas polarity",
+    promptName: "margins and slide background",
+  },
+];
+
+/**
+ * Generates a crisp, human-readable style specification sentence that mirrors
+ * the user's current Preview selections into the Generate / Feedback prompt box.
+ */
+export function buildStylePromptSentence(
+  style: DeckStyleConfig,
+  overrides?: {
+    customCanvas?: string;
+    customInk?: string;
+    customAccent?: string;
+    customTitleColor?: string;
+    customCardColor?: string;
+  },
+): string {
+  const preset = findPreset(style.presetId);
+  const era = resolveEra(style);
+  const spacing = resolveStyleSpacing(style);
+  const polarity =
+    style.coverMode === "all-dark"
+      ? "all dark slides"
+      : style.coverMode === "all-light"
+        ? "all light slides"
+        : "dark cover with light content slides";
+  const surfaceText =
+    style.surfaceMode === "swiss-grid"
+      ? "structured bordered cards"
+      : style.surfaceMode === "soft-tonal"
+        ? "soft tonal borderless cards"
+        : "open canvas with hairline rules";
+  const markText =
+    style.emphasisMark && style.emphasisMark !== "none"
+      ? `, title mark: ${style.emphasisMark}`
+      : "";
+  const customParts: string[] = [];
+  if (overrides?.customCanvas) customParts.push(`background ${overrides.customCanvas}`);
+  if (overrides?.customInk) customParts.push(`text ink ${overrides.customInk}`);
+  if (overrides?.customTitleColor) customParts.push(`title color ${overrides.customTitleColor}`);
+  if (overrides?.customCardColor) customParts.push(`card fill ${overrides.customCardColor}`);
+  if (overrides?.customAccent) customParts.push(`accent ${overrides.customAccent}`);
+  const customSuffix = customParts.length > 0 ? `, custom colors: ${customParts.join(", ")}` : "";
+
+  return `Visual style: "${preset.name}" (${era.name} era, ${polarity}) — palette "${style.palette.name}" (canvas ${style.palette.canvasLight}, ink ${style.palette.ink}, accent ${style.palette.accent}), fonts ${style.typography.headingFont} headings + ${style.typography.bodyFont} body, ${surfaceText}, ${style.density} whitespace (${spacing.marginX}pt margins)${markText}${customSuffix}.`;
+}
 
 let cachedPreviewRoot: ReturnType<typeof parseDeck>["root"] | null = null;
 

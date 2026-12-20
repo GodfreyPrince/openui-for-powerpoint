@@ -188,7 +188,11 @@ export type TypographyId =
   | "brutalist-poster"
   | "industrial-mono"
   | "acid-display"
-  | "terminal-mono";
+  | "terminal-mono"
+  | "classic-franklin"
+  | "modern-trebuchet"
+  | "geometric-century"
+  | "editorial-antiqua";
 
 export type CompositionStyle =
   | "editorial-split"
@@ -288,6 +292,8 @@ export interface DeckStyleConfig {
   emphasisMark?: EmphasisMark;
   darkInvert?: boolean;
   illustration?: string;
+  customTitleColor?: string;
+  customCardColor?: string;
 }
 
 export const TYPOGRAPHY_PAIRINGS: Record<TypographyId, TypographyTokens> = {
@@ -384,6 +390,38 @@ export const TYPOGRAPHY_PAIRINGS: Record<TypographyId, TypographyTokens> = {
     name: "Consolas Full Mainframe",
     headingFont: "Consolas",
     bodyFont: "Consolas",
+    monoFont: "Consolas",
+    boldHeadings: true,
+  },
+  "classic-franklin": {
+    id: "classic-franklin",
+    name: "Franklin Gothic + Georgia",
+    headingFont: "Franklin Gothic Medium",
+    bodyFont: "Georgia",
+    monoFont: "Consolas",
+    boldHeadings: true,
+  },
+  "modern-trebuchet": {
+    id: "modern-trebuchet",
+    name: "Trebuchet MS + Calibri",
+    headingFont: "Trebuchet MS",
+    bodyFont: "Calibri",
+    monoFont: "Consolas",
+    boldHeadings: true,
+  },
+  "geometric-century": {
+    id: "geometric-century",
+    name: "Century Gothic + Segoe UI",
+    headingFont: "Century Gothic",
+    bodyFont: "Segoe UI",
+    monoFont: "Consolas",
+    boldHeadings: true,
+  },
+  "editorial-antiqua": {
+    id: "editorial-antiqua",
+    name: "Book Antiqua + Segoe UI",
+    headingFont: "Book Antiqua",
+    bodyFont: "Segoe UI",
     monoFont: "Consolas",
     boldHeadings: true,
   },
@@ -1214,6 +1252,238 @@ export const COLOR_PALETTES: PaletteTokens[] = [
     dangerTint: "#3B2427",
     chartSeries: ["#61AFEF", "#98C379", "#E5C07B", "#C678DD", "#E06C75"],
   },
+  {
+    id: "sage-charcoal",
+    name: "Sage Paper & Charcoal",
+    canvasLight: "#F2F5F1",
+    canvasDark: "#1C2420",
+    surface: "#FFFFFF",
+    surfaceAlt: "#E3EAE2",
+    surfaceDark: "#26312C",
+    ink: "#1E2622",
+    inkSecondary: "#37443E",
+    muted: "#596861",
+    inkOnDark: "#F2F5F1",
+    mutedOnDark: "#B4C2BA",
+    accent: "#2E6B52",
+    accentBright: "#4B9475",
+    accentSoft: "#B8D6C8",
+    accentTint: "#E5F0EB",
+    border: "#C9D4CA",
+    borderStrong: "#1E2622",
+    borderDark: "#384840",
+    chartMuted: "#8CA397",
+    success: "#2E6B52",
+    successTint: "#E5F0EB",
+    warning: "#B07A19",
+    warningTint: "#FBF2DF",
+    danger: "#A93226",
+    dangerTint: "#F8E6E4",
+    chartSeries: ["#2E6B52", "#4B9475", "#B07A19", "#5C768D", "#1E2622"],
+  },
+  {
+    id: "burgundy-editorial",
+    name: "Burgundy & Cream Press",
+    canvasLight: "#FAF5F2",
+    canvasDark: "#281116",
+    surface: "#FFFFFF",
+    surfaceAlt: "#EFE4DE",
+    surfaceDark: "#381A20",
+    ink: "#221618",
+    inkSecondary: "#453034",
+    muted: "#6E565A",
+    inkOnDark: "#FAF5F2",
+    mutedOnDark: "#CEB5B9",
+    accent: "#7D1E2E",
+    accentBright: "#C24156",
+    accentSoft: "#DFBAC0",
+    accentTint: "#F7E9EC",
+    border: "#D8C9C3",
+    borderStrong: "#221618",
+    borderDark: "#4E2A31",
+    chartMuted: "#B79EA2",
+    success: "#1F6B4E",
+    successTint: "#E6F2EC",
+    warning: "#A66A14",
+    warningTint: "#FBF2E1",
+    danger: "#A11F2D",
+    dangerTint: "#F9E6E8",
+    chartSeries: ["#7D1E2E", "#C24156", "#A66A14", "#475569", "#221618"],
+  },
+  {
+    id: "slate-rose",
+    name: "Slate Blue & Dusty Rose",
+    canvasLight: "#F5F7FA",
+    canvasDark: "#19202B",
+    surface: "#FFFFFF",
+    surfaceAlt: "#E7ECF3",
+    surfaceDark: "#232D3D",
+    ink: "#1A222E",
+    inkSecondary: "#384659",
+    muted: "#5A6B80",
+    inkOnDark: "#F5F7FA",
+    mutedOnDark: "#B4C0CF",
+    accent: "#3B5998",
+    accentBright: "#C25975",
+    accentSoft: "#C4D1E8",
+    accentTint: "#EBF0F8",
+    border: "#CCD5E0",
+    borderStrong: "#1A222E",
+    borderDark: "#344257",
+    chartMuted: "#8F9EB3",
+    success: "#1E745B",
+    successTint: "#E5F4EF",
+    warning: "#B37414",
+    warningTint: "#FBF2E1",
+    danger: "#B33A4F",
+    dangerTint: "#F9E8EB",
+    chartSeries: ["#3B5998", "#C25975", "#1E745B", "#B37414", "#5A6B80"],
+  },
+  {
+    id: "kyoto-matcha",
+    name: "Kyoto Matcha & Ink",
+    canvasLight: "#F6F4EC",
+    canvasDark: "#1B2218",
+    surface: "#FFFFFF",
+    surfaceAlt: "#E8E5D7",
+    surfaceDark: "#262F22",
+    ink: "#1D221A",
+    inkSecondary: "#3D4538",
+    muted: "#626B5C",
+    inkOnDark: "#F6F4EC",
+    mutedOnDark: "#BFC6B7",
+    accent: "#4A6E35",
+    accentBright: "#C47A2C",
+    accentSoft: "#C8D9B8",
+    accentTint: "#EDF2E7",
+    border: "#D4D1C2",
+    borderStrong: "#1D221A",
+    borderDark: "#3B4735",
+    chartMuted: "#9BA38E",
+    success: "#4A6E35",
+    successTint: "#EDF2E7",
+    warning: "#C47A2C",
+    warningTint: "#FAF0E2",
+    danger: "#A1362B",
+    dangerTint: "#F7E6E4",
+    chartSeries: ["#4A6E35", "#C47A2C", "#3A5F6B", "#8C6D46", "#1D221A"],
+  },
+  {
+    id: "espresso-cream",
+    name: "Espresso & Warm Cream",
+    canvasLight: "#FAF4EC",
+    canvasDark: "#211610",
+    surface: "#FFFFFF",
+    surfaceAlt: "#EFE5D8",
+    surfaceDark: "#2F2017",
+    ink: "#261A14",
+    inkSecondary: "#4A362B",
+    muted: "#725C4F",
+    inkOnDark: "#FAF4EC",
+    mutedOnDark: "#CCB9AC",
+    accent: "#8C4A27",
+    accentBright: "#D4883A",
+    accentSoft: "#E0C4AE",
+    accentTint: "#F6EBE2",
+    border: "#DBCDBD",
+    borderStrong: "#261A14",
+    borderDark: "#4A3427",
+    chartMuted: "#B69F8F",
+    success: "#2F6F4E",
+    successTint: "#E7F2EC",
+    warning: "#C07A18",
+    warningTint: "#FBF2E1",
+    danger: "#A63226",
+    dangerTint: "#F8E6E4",
+    chartSeries: ["#8C4A27", "#D4883A", "#2F6F4E", "#5C6B73", "#261A14"],
+  },
+  {
+    id: "marine-coral",
+    name: "Marine Navy & Coral",
+    canvasLight: "#F4F7F9",
+    canvasDark: "#0F2233",
+    surface: "#FFFFFF",
+    surfaceAlt: "#E3ECF2",
+    surfaceDark: "#183047",
+    ink: "#10202E",
+    inkSecondary: "#2F485E",
+    muted: "#586E82",
+    inkOnDark: "#F4F7F9",
+    mutedOnDark: "#B3C5D4",
+    accent: "#D95D39",
+    accentBright: "#1B6B93",
+    accentSoft: "#F2C4B6",
+    accentTint: "#FBECE7",
+    border: "#C9D6E0",
+    borderStrong: "#10202E",
+    borderDark: "#294761",
+    chartMuted: "#8AA3B8",
+    success: "#1E7F65",
+    successTint: "#E5F5F0",
+    warning: "#D4881C",
+    warningTint: "#FBF2E1",
+    danger: "#C0392B",
+    dangerTint: "#F9E6E4",
+    chartSeries: ["#1B6B93", "#D95D39", "#1E7F65", "#D4881C", "#10202E"],
+  },
+  {
+    id: "desert-sand",
+    name: "Desert Sand & Indigo",
+    canvasLight: "#F8F2E8",
+    canvasDark: "#1F1D2E",
+    surface: "#FFFFFF",
+    surfaceAlt: "#EDE3D3",
+    surfaceDark: "#2B2840",
+    ink: "#241F1B",
+    inkSecondary: "#473E37",
+    muted: "#6E6359",
+    inkOnDark: "#F8F2E8",
+    mutedOnDark: "#C7C0B8",
+    accent: "#3D407D",
+    accentBright: "#C96A32",
+    accentSoft: "#C4C6E3",
+    accentTint: "#ECECF6",
+    border: "#D9CEBD",
+    borderStrong: "#241F1B",
+    borderDark: "#433F5E",
+    chartMuted: "#A89B8B",
+    success: "#2D7A57",
+    successTint: "#E6F4ED",
+    warning: "#C96A32",
+    warningTint: "#FAECE2",
+    danger: "#B0342A",
+    dangerTint: "#F8E6E4",
+    chartSeries: ["#3D407D", "#C96A32", "#2D7A57", "#8A6D46", "#241F1B"],
+  },
+  {
+    id: "obsidian-mint",
+    name: "Obsidian & Electric Mint",
+    canvasLight: "#121619",
+    canvasDark: "#0B0E10",
+    surface: "#1B2226",
+    surfaceAlt: "#242D33",
+    surfaceDark: "#14191C",
+    ink: "#EEF2F3",
+    inkSecondary: "#D0D9DC",
+    muted: "#8C9CA3",
+    inkOnDark: "#EEF2F3",
+    mutedOnDark: "#8C9CA3",
+    accent: "#2EE6A6",
+    accentBright: "#5CE1E6",
+    accentSoft: "#1B4D3E",
+    accentTint: "#162C26",
+    border: "#2E3A40",
+    borderStrong: "#2EE6A6",
+    borderDark: "#2E3A40",
+    chartMuted: "#5B717A",
+    success: "#2EE6A6",
+    successTint: "#162C26",
+    warning: "#F5C451",
+    warningTint: "#332B15",
+    danger: "#FF6B6B",
+    dangerTint: "#381E20",
+    chartSeries: ["#2EE6A6", "#5CE1E6", "#F5C451", "#A78BFA", "#FF6B6B"],
+  },
 ];
 
 export const STYLE_PRESETS: StylePreset[] = [
@@ -1687,6 +1957,25 @@ export function applyDarkModeToPalette(base: PaletteTokens): PaletteTokens {
   };
 }
 
+function relativeLuminance(hex: string): number {
+  const clean = hex.trim().replace(/^#/, "");
+  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return 0.5;
+  const r = parseInt(clean.slice(0, 2), 16) / 255;
+  const g = parseInt(clean.slice(2, 4), 16) / 255;
+  const b = parseInt(clean.slice(4, 6), 16) / 255;
+  const toLin = (c: number) => (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+  return 0.2126 * toLin(r) + 0.7152 * toLin(g) + 0.0722 * toLin(b);
+}
+
+/** WCAG 2.1 contrast ratio between two #RRGGBB colors (1..21). */
+export function contrastRatio(hexA: string, hexB: string): number {
+  const la = relativeLuminance(hexA);
+  const lb = relativeLuminance(hexB);
+  const hi = Math.max(la, lb);
+  const lo = Math.min(la, lb);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
 export function resolveStyleConfig(
   partial?: Partial<{
     presetId: string;
@@ -1703,14 +1992,15 @@ export function resolveStyleConfig(
     customCanvas: string;
     customInk: string;
     customAccent: string;
+    customTitleColor: string;
+    customCardColor: string;
   }>,
 ): DeckStyleConfig {
   const preset = findPreset(partial?.presetId);
   const rawPaletteId = partial?.paletteId ?? preset.paletteId;
   const resolvedPaletteId = LEGACY_PALETTE_ALIASES[rawPaletteId] ?? rawPaletteId;
-  const rawBasePalette =
+  const basePalette =
     COLOR_PALETTES.find((p) => p.id === resolvedPaletteId) ?? COLOR_PALETTES[0];
-  const basePalette = partial?.darkInvert ? applyDarkModeToPalette(rawBasePalette) : rawBasePalette;
   const typography =
     TYPOGRAPHY_PAIRINGS[partial?.typographyId ?? preset.typographyId] ??
     TYPOGRAPHY_PAIRINGS["editorial-serif"];
@@ -1718,6 +2008,7 @@ export function resolveStyleConfig(
   const palette: PaletteTokens = {
     ...basePalette,
     canvasLight: partial?.customCanvas || basePalette.canvasLight,
+    surface: partial?.customCardColor || basePalette.surface,
     ink: partial?.customInk || basePalette.ink,
     accent: partial?.customAccent || basePalette.accent,
     accentBright: partial?.customAccent || basePalette.accentBright,
@@ -1734,10 +2025,12 @@ export function resolveStyleConfig(
     surfaceMode: partial?.surfaceMode ?? preset.surfaceMode,
     composition,
     density: partial?.density ?? preset.density,
-    coverMode: partial?.darkInvert ? "all-dark" : (partial?.coverMode ?? preset.coverMode),
+    coverMode: partial?.coverMode ?? preset.coverMode,
     eraId,
     emphasisMark: partial?.emphasisMark ?? preset.emphasisMark ?? "none",
-    darkInvert: partial?.darkInvert ?? false,
+    darkInvert: false,
     illustration: partial?.illustration ?? preset.illustration,
+    customTitleColor: partial?.customTitleColor,
+    customCardColor: partial?.customCardColor,
   };
 }

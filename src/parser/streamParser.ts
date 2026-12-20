@@ -30,8 +30,8 @@ const STRATEGIST_CONTENT_RULES = [
 
 export function getSystemPrompt(activeStyle?: StylePreset): string {
   const styleBlock = activeStyle
-    ? `ACTIVE DESIGN + CONTENT LOCKSTEP — "${activeStyle.name}" (${activeStyle.category}, ${activeStyle.density} density, ${activeStyle.coverMode} cover): ${activeStyle.contentVoice} Match headline cadence, copy density, and component choices directly to this aesthetic so writing and visuals feel conceived by one art director.`
-    : "Choose the narrative structure, tone, pacing, and component mix that best serve the user's subject — never force a generic corporate template onto a story, manifesto, lesson, or creative pitch.";
+    ? `VISUAL PRESENTATION ONLY — "${activeStyle.name}" (${activeStyle.density} density, ${activeStyle.coverMode} cover). Do NOT force any writing tone or content style based on the visual theme; derive tone, depth, framing, and narrative flow strictly from the user's prompt and clarified intent.`
+    : "Choose the narrative structure, tone, pacing, and component mix that best serve the user's stated intent and audience.";
 
   return powerPointLibrary.prompt({
     preamble:
@@ -85,8 +85,8 @@ export function getSystemPrompt(activeStyle?: StylePreset): string {
 
 export function getSingleSlideSystemPrompt(activeStyle?: StylePreset): string {
   const styleBlock = activeStyle
-    ? `ACTIVE DESIGN + CONTENT LOCKSTEP — "${activeStyle.name}" (${activeStyle.category}, ${activeStyle.density} density, ${activeStyle.coverMode} cover): ${activeStyle.contentVoice}`
-    : "Match prose sharpness, density, and visual composition seamlessly.";
+    ? `VISUAL PRESENTATION ONLY — "${activeStyle.name}" (${activeStyle.density} density, ${activeStyle.coverMode} cover). Keep writing tone, depth, perspective, and framing strictly faithful to the user's prompt and brief — never alter content voice for the visual theme.`
+    : "Keep writing tone, depth, perspective, and framing strictly faithful to the user's prompt and brief.";
 
   return powerPointLibrary.prompt({
     preamble:
