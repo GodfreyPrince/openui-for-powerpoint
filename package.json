@@ -1,0 +1,33 @@
+{
+  "name": "openui-for-powerpoint",
+  "version": "0.1.0",
+  "description": "OpenUI Lang streaming renderer for Microsoft PowerPoint — renders native, editable PowerPoint shapes via Office.js",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 3443",
+    "build:icons": "node scripts/build-icons.mjs",
+    "build": "node scripts/build-icons.mjs && tsc --noEmit && vite build",
+    "build:bridge": "esbuild src/bridge/server.ts --bundle --platform=node --format=esm --outfile=dist-server/bridge-server.mjs && esbuild src/mcp/stdio.ts --bundle --platform=node --format=esm --outfile=dist-server/mcp-stdio.mjs",
+    "bridge": "node dist-server/bridge-server.mjs",
+    "mcp": "node dist-server/mcp-stdio.mjs",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@iconify-json/lucide": "^1.2.168",
+    "@iconify-json/ph": "^1.2.2",
+    "@iconify-json/simple-icons": "^1.2.107",
+    "@iconify-json/tabler": "^1.2.52",
+    "@openuidev/lang-core": "^1.3.1",
+    "roughjs": "^4.6.6",
+    "zod": "^3.25.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/office-js": "^1.0.484",
+    "@vitejs/plugin-basic-ssl": "^1.1.0",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.7",
+    "vitest": "^2.1.8"
+  }
+}

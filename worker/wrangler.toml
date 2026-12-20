@@ -1,0 +1,7 @@
+name = "openui-ppt-catalog"
+main = "index.ts"
+compatibility_date = "2026-12-01"
+
+[assets]
+directory = "../public/catalog"
+binding = "ASSETS"

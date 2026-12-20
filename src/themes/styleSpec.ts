@@ -1,0 +1,285 @@
+import {
+  GAP_X,
+  GAP_Y,
+  MARGIN_X,
+  layoutDeck,
+  type SlidePlan,
+} from "../layout/slideLayout.ts";
+import { parseDeck } from "../parser/streamParser.ts";
+import {
+  findPreset,
+  resolveEra,
+  type CompositionStyle,
+  type DeckStyleConfig,
+} from "./designSystems.ts";
+
+/**
+ * Zero-token 4-slide live showcase used in Step 2 so users inspect exact Cover,
+ * Hero Bento KPI, Chart + Narrative, and Table aesthetics across all 18 philosophies
+ * before spending a single agent token.
+ */
+export const STYLE_PREVIEW_DECK = [
+  "root = Stack([s1, s2, s3, s4])",
+  's1 = Stack([t1, c1], "vertical", "Cover", "dark", "STYLE SPEC")',
+  't1 = Title("Local routing beats bloated cloud chains", "Live 0-token preview of typography, polarity, and frame geometry.")',
+  'c1 = Callout("Every slide adapts margins, rules, shadows, and voice together.", "Design Lockstep", "info")',
+  's2 = Stack([t2, kpis, kpiNote], "vertical", "Metrics", "light", "UNIT METRICS")',
+  't2 = Title("Blended cost dropped 42% after local tiering", "Asymmetric Hero Bento ledger · 18M requests")',
+  'kpis = Stack([m1, m2, m3, m4], "horizontal")',
+  'm1 = Metric("Gross Margin", "78%", "+6pp QoQ", "up")',
+  'm2 = Metric("Cost / 1K", "$0.42", "-42%", "up")',
+  'm3 = Metric("P95 Latency", "390 ms", "-110 ms", "up")',
+  'm4 = Metric("Local Share", "61%", "+18pp", "up")',
+  'kpiNote = Callout("Hero metric anchors left column; 3 secondary KPIs balance right.", "Bento Ratio", "success")',
+  's3 = Stack([t3, bars, barNote], "vertical", "Chart", "light", "TREND")',
+  't3 = Title("Adoption doubled across enterprise squads in Q4", "64/36 data-and-narrative spread")',
+  'bars = BarChart(["Sep", "Oct", "Nov", "Dec"], [28, 39, 52, 68], "Active Teams", "")',
+  'barNote = Callout("Accent color highlights peak bar; muted tone grounds historical baseline.", "Data-Ink Rule", "warning")',
+  's4 = Stack([t4, tbl], "vertical", "Table", "light", "EVIDENCE")',
+  't4 = Title("Three routing tiers match spend to complexity")',
+  'tbl = Table(["Tier", "Share", "Cost / 1K", "P95"], [["Fast Local", "61%", "$0.14", "180 ms"], ["Balanced", "28%", "$0.62", "540 ms"], ["Frontier", "11%", "$2.10", "1.4 s"]], "Illustrative preview data")',
+].join("\n");
+
+export interface StyleAnatomySpec {
+  presetId: string;
+  name: string;
+  category: string;
+  tagline: string;
+  compositionLabel: string;
+  compositionNote: string;
+  polarityLabel: string;
+  canvasLight: string;
+  canvasDark: string;
+  surface: string;
+  ink: string;
+  accent: string;
+  chartMuted: string;
+  headingFont: string;
+  bodyFont: string;
+  monoFont: string;
+  headingWeight: string;
+  marginX: number;
+  gapY: number;
+  gapX: number;
+  surfaceLabel: string;
+  shadowRule: string;
+  chartRule: string;
+  tableRule: string;
+  contentVoice: string;
+  eraId: string;
+  eraName: string;
+  cornerRadiusPt: number;
+  strokeWeightPt: number;
+  shadowOffsetPt: number;
+  sketchRoughness: number;
+  pattern: string;
+  emphasisMark: string;
+  chartSeries?: string[];
+}
+
+const COMPOSITION_LABELS: Record<CompositionStyle, { label: string; note: string; shadow: string }> = {
+  "editorial-split": {
+    label: "Editorial Split Canvas",
+    note: "Open linen margins with subtle hairline rules and asymmetric cover framing",
+    shadow: "Flat — no drop shadows",
+  },
+  "swiss-rail": {
+    label: "Swiss 2-Column Asymmetric Rail",
+    note: "Rigid left thesis rail (260pt) paired with right content & data field",
+    shadow: "Flat — crisp vertical divider rule",
+  },
+  "japanese-ma": {
+    label: "Japanese Ma Negative Space",
+    note: "Expansive 72pt margins, whisper rules, calm vertical rhythm",
+    shadow: "Flat — zero heavy chrome",
+  },
+  "executive-navy": {
+    label: "FT Broadsheet Double Rule",
+    note: "Double header hairline rules, executive navy cover, sharp financial alignment",
+    shadow: "Flat — broadsheet rules only",
+  },
+  "tufte-paper": {
+    label: "Tufte Analytical Monograph",
+    note: "High data-ink newsprint canvas, zero decorative boxes, dense tabular clarity",
+    shadow: "Flat — zero chart junk",
+  },
+  "nocturne-gallery": {
+    label: "Nocturne Matte Exhibition",
+    note: "All-dark obsidian frames with champagne brass accents and calm breathing room",
+    shadow: "Flat — hairline brass framing",
+  },
+  "bauhaus-block": {
+    label: "Bauhaus Constructivist Grid",
+    note: "Primary structural massing with bold geometric color blocks and 62pt margins",
+    shadow: "Flat — hard geometric planes",
+  },
+  "atelier-warm": {
+    label: "Atelier Double-Mat Luxury",
+    note: "Double-matted alabaster cover, soft tonal cards, unhurried editorial spacing",
+    shadow: "Soft tonal elevation (zero drop shadow)",
+  },
+  "blueprint-draft": {
+    label: "Architectural Vellum Draft",
+    note: "Technical registration marks, hairline drafting borders, monospace folios",
+    shadow: "Flat — drafting crosshairs",
+  },
+  "nordic-clean": {
+    label: "Nordic Sculptural Monolith",
+    note: "Minimal birch mist canvas with crisp fjord-teal architectural anchor bars",
+    shadow: "Flat — subtle vertical monolith",
+  },
+  "brutalist-poster": {
+    label: "Neo-Brutalist Poster Grid",
+    note: "Heavy poster typography, 2pt ink borders, framed cover cards & marigold accents",
+    shadow: "Hard 4pt solid ink offset shadow",
+  },
+  "industrial-te": {
+    label: "Teenage Engineering Industrial",
+    note: "Anodized hardware grid, signal-orange LED indicators, monospace telemetry labels",
+    shadow: "Crisp 1.5pt dark strokes + hardware dots",
+  },
+  "riso-overprint": {
+    label: "Risograph Soy-Ink Overprint",
+    note: "Translucent misregistered pink & cobalt geometric layers on warm zine stock",
+    shadow: "Offset translucent color-plate shadow",
+  },
+  "acid-wireframe": {
+    label: "Acid / Y2K Wireframe",
+    note: "Void black canvas with neon lime wireframe outlines & high-voltage poster bars",
+    shadow: "Sharp high-contrast wireframe",
+  },
+  "gumroad-pop": {
+    label: "Gumroad Pop Brutalism",
+    note: "Electric pink, chrome yellow & mint cards anchored by solid black strokes",
+    shadow: "Hard 4pt solid black offset shadow",
+  },
+  "neo-tokyo": {
+    label: "Neo-Tokyo Transit Signage",
+    note: "Concrete bands, hazard yellow callouts, crimson stamp badges & strict numbering",
+    shadow: "Solid graphic block offset",
+  },
+  "crt-terminal": {
+    label: "CRT Phosphor Mainframe",
+    note: "All-dark terminal grid with amber phosphor typography and emerald status dots",
+    shadow: "Flat phosphor border rules",
+  },
+  "swiss-punk": {
+    label: "Swiss Punk (Weingart)",
+    note: "Stark monochrome contrast slammed with screaming vermilion & electric cyan planes",
+    shadow: "Hard asymmetric poster bars",
+  },
+};
+
+export function resolveStyleSpacing(style: DeckStyleConfig): {
+  marginX: number;
+  gapY: number;
+  gapX: number;
+} {
+  if (style.composition === "japanese-ma") return { marginX: 72, gapY: 20, gapX: 24 };
+  if (style.composition === "bauhaus-block") return { marginX: 62, gapY: 14, gapX: 18 };
+  if (style.density === "compact") return { marginX: 44, gapY: 11, gapX: 14 };
+  if (style.density === "airy") return { marginX: 60, gapY: 17, gapX: 20 };
+  return { marginX: MARGIN_X, gapY: GAP_Y, gapX: GAP_X };
+}
+
+export function describeStyleAnatomy(style: DeckStyleConfig): StyleAnatomySpec {
+  const preset = findPreset(style.presetId);
+  const era = resolveEra(style);
+  const comp = COMPOSITION_LABELS[style.composition] ?? COMPOSITION_LABELS["editorial-split"];
+  const spacing = resolveStyleSpacing(style);
+
+  const surfaceLabel =
+    style.surfaceMode === "swiss-grid"
+      ? "Structured Grid (1–2pt borders)"
+      : style.surfaceMode === "soft-tonal"
+        ? "Soft Tonal Planes (borderless tint)"
+        : "Open Canvas (hairline rules)";
+
+  const polarityLabel =
+    style.coverMode === "all-dark"
+      ? "All Dark Canvas"
+      : style.coverMode === "all-light"
+        ? "All Light Canvas"
+        : "Dark Cover + Light Body";
+
+  const chartRule = `Peak bar ${style.palette.accent}, baseline ${style.palette.chartMuted}, subtle hairline grid`;
+  const tableRule =
+    style.composition === "brutalist-poster" || style.composition === "gumroad-pop"
+      ? `Solid ${style.palette.ink} header, bordered rows, right-aligned numerals`
+      : style.coverMode === "all-dark"
+        ? `Dark hairline rules on ${style.palette.canvasDark}, right-aligned numerals`
+        : "Publication hairline horizontal rules, zero vertical clutter, right-aligned numerals";
+
+  return {
+    presetId: preset.id,
+    name: preset.name,
+    category: preset.category,
+    tagline: preset.tagline,
+    compositionLabel: comp.label,
+    compositionNote: comp.note,
+    polarityLabel,
+    canvasLight: style.palette.canvasLight,
+    canvasDark: style.palette.canvasDark,
+    surface: style.palette.surface,
+    ink: style.palette.ink,
+    accent: style.palette.accent,
+    chartMuted: style.palette.chartMuted,
+    headingFont: style.typography.headingFont,
+    bodyFont: style.typography.bodyFont,
+    monoFont: style.typography.monoFont,
+    headingWeight: style.typography.boldHeadings === false ? "Light / Regular" : "Bold Display",
+    marginX: spacing.marginX,
+    gapY: spacing.gapY,
+    gapX: spacing.gapX,
+    surfaceLabel,
+    shadowRule: era.shadowOffsetPt > 0 ? `${era.shadowOffsetPt}pt hard offset (${era.name})` : comp.shadow,
+    chartRule,
+    tableRule,
+    contentVoice: preset.contentVoice,
+    eraId: era.id,
+    eraName: era.name,
+    cornerRadiusPt: era.cornerRadiusPt,
+    strokeWeightPt: era.strokeWeightPt,
+    shadowOffsetPt: era.shadowOffsetPt,
+    sketchRoughness: era.sketchRoughness,
+    pattern: era.pattern,
+    emphasisMark: style.emphasisMark ?? "none",
+    chartSeries: style.palette.chartSeries,
+  };
+}
+
+export interface ElementVocabularyItem {
+  term: string;
+  group: "Shape" | "Texture" | "Color" | "Type" | "Marks" | "Voice";
+  label: string;
+  description: string;
+  samplePrompt: string;
+}
+
+export const ELEMENT_VOCABULARY: ElementVocabularyItem[] = [
+  { term: "era", group: "Shape", label: "Era", description: "Orthogonal shape/physics system (RetroUI Sharp, Sketchbook, Dot-Matrix, Win95, Editorial).", samplePrompt: "Switch era to sketchbook" },
+  { term: "corner-radius", group: "Shape", label: "Corners", description: "0pt razor-sharp (RetroUI) vs 5pt rounded (Neobrutalism.dev).", samplePrompt: "5pt corners rounded brutal" },
+  { term: "shadow-elevation", group: "Shape", label: "Hard Shadow", description: "RetroUI 7-tier zero-blur offset shadow or completely flat.", samplePrompt: "Deep shadow with thick borders" },
+  { term: "stroke-weight", group: "Shape", label: "Borders", description: "Hairline 0.75pt editorial rules vs 2.25pt ink borders.", samplePrompt: "Thick borders, sharp brutal" },
+  { term: "sketch-roughness", group: "Texture", label: "Rough.js Sketch", description: "Hand-drawn wobbly ink lines & hachure chart fills.", samplePrompt: "Make it sketchy with hachure bars" },
+  { term: "pattern-overlay", group: "Texture", label: "Canvas Pattern", description: "Subtle dot-matrix, drafting grid, scanlines, or warm paper grain.", samplePrompt: "Use dot-matrix grid background" },
+  { term: "whitespace", group: "Texture", label: "Whitespace", description: "Compact data density vs balanced vs airy 72pt Ma margins.", samplePrompt: "Make whitespace airy" },
+  { term: "palette", group: "Color", label: "Palette", description: "Decoupled color scheme (Dracula, Nord, Solarized Light, Catppuccin, Sky, Yellow).", samplePrompt: "Use Solarized Light palette" },
+  { term: "chart-series", group: "Color", label: "Chart Palette", description: "5-series flat high-contrast bar palette vs peak+muted.", samplePrompt: "Switch accent to #5294FF cobalt" },
+  { term: "dark-invert", group: "Color", label: "Invert Polarity", description: "Excalidraw invert(93%) + hue-rotate(180°) dark-mode flip.", samplePrompt: "Invert dark mode" },
+  { term: "type-pairing", group: "Type", label: "Typography", description: "Georgia serif, Bahnschrift grotesk, Impact poster, Garamond, or Consolas mono.", samplePrompt: "Change typography to Consolas mono" },
+  { term: "emphasis-mark", group: "Marks", label: "Rough Mark", description: "Hand-drawn underline, highlighter wash, circle, box, or bracket on hero titles.", samplePrompt: "Add sketchy highlight mark on headlines" },
+  { term: "illustration-slot", group: "Marks", label: "Spot Doodle", description: "Optional CC0-style vector spot illustration auto-recolored to your palette.", samplePrompt: "Add a clean hand-drawn sketch mark on the cover" },
+  { term: "content-voice", group: "Voice", label: "Content Voice", description: "Lockstep tone: crisp executive, whiteboard storyteller, or bold rebel manifesto.", samplePrompt: "Rewrite headlines with punchy rebel energy, zero jargon" },
+];
+
+let cachedPreviewRoot: ReturnType<typeof parseDeck>["root"] | null = null;
+
+export function buildPreviewSlides(style: DeckStyleConfig): SlidePlan[] {
+  if (!cachedPreviewRoot) {
+    cachedPreviewRoot = parseDeck(STYLE_PREVIEW_DECK).root;
+  }
+  return layoutDeck(cachedPreviewRoot, style).slides;
+}
+
+export const PREVIEW_SLIDE_LABELS = ["Cover", "KPIs", "Chart", "Table"] as const;

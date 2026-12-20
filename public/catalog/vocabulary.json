@@ -1,0 +1,16 @@
+[
+  { "term": "era", "group": "Shape", "label": "Era", "description": "Orthogonal shape/physics system (RetroUI Sharp, Neobrutal Rounded, Dot-Matrix, Sketchbook, Win95, Early Mac, Terminal, Riso, Luxury, Blueprint, Swiss, Editorial).", "samplePrompt": "Switch era to sketchbook" },
+  { "term": "corner-radius", "group": "Shape", "label": "Corners", "description": "0pt razor-sharp (RetroUI) vs 5pt rounded (Neobrutalism.dev).", "samplePrompt": "5pt corners rounded brutal" },
+  { term: "shadow-elevation", "group": "Shape", "label": "Hard Shadow", "description": "RetroUI 7-tier zero-blur offset shadow or completely flat.", "samplePrompt": "Deep shadow with thick borders" },
+  { term": "stroke-weight", "group": "Shape", "label": "Borders", "description": "Hairline 0.75pt editorial rules vs 2.25pt ink borders.", "samplePrompt": "Thick borders, sharp brutal" },
+  { term: "sketch-roughness", "group": "Texture", "label": "Rough.js Sketch", "description": "Hand-drawn wobbly ink lines & hachure chart fills.", "samplePrompt": "Make it sketchy with hachure bars" },
+  { term: "pattern-overlay", "group": "Texture", "label": "Canvas Pattern", "description": "Subtle dot-matrix, drafting grid, scanlines, or warm paper grain.", "samplePrompt": "Use dot-matrix grid background" },
+  { term": "whitespace", "group": "Texture", "label": "Whitespace", "description": "Compact data density vs balanced vs airy 72pt Ma margins.", "samplePrompt": "Make whitespace airy" },
+  { term: "palette", "group": "Color", "label": "Palette", "description": "Decoupled color scheme (Dracula, Nord, Solarized Light, Catppuccin, One Dark, Sky, Yellow, Lavender, Paper).", "samplePrompt": "Use Solarized Light palette" },
+  { term: "chart-series", "group": "Color", "label": "Chart Palette", "description": "5-series flat high-contrast bar palette vs peak+muted.", "samplePrompt": "Switch accent to #5294FF cobalt" },
+  { term: "dark-invert", "group": "Color", "label": "Invert Polarity", "description": "Excalidraw invert(93%) + hue-rotate(180deg) dark-mode flip.", "samplePrompt": "Invert dark mode" },
+  { term: "type-pairing", "group": "Type", "label": "Typography", "description": "Georgia serif, Bahnschrift grotesk, Impact poster, Garamond, or Consolas mono.", "samplePrompt": "Change typography to Consolas mono" },
+  { term: "emphasis-mark", "group": "Marks", "label": "Rough Mark", "description": "Hand-drawn underline, highlighter wash, circle, box, or bracket on hero titles.", "samplePrompt": "Add sketchy highlight mark on headlines" },
+  { term: "illustration-slot", "group": "Marks", "label": "Spot Doodle", "description": "Clean vector spot illustration auto-recolored to match your deck palette.", "samplePrompt": "Add a hand-drawn sketch mark on the cover" },
+  { term: "content-voice", "group": "Voice", "label": "Content Voice", "description": "Lockstep tone: crisp executive, whiteboard storyteller, or bold rebel manifesto.", "samplePrompt": "Rewrite headlines with punchy rebel energy, zero jargon" }
+]

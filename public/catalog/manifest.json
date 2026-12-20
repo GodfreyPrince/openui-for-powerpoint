@@ -1,0 +1,25 @@
+{
+  "version": "1.0.0",
+  "name": "OpenUI for PowerPoint Style & Asset Catalog",
+  "description": "Offline-first catalog of orthogonal Eras, Palettes, Element Vocabulary, Rough.js mark recipes, BoldKit-inspired geometric stickers, and 134 DESIGN.md brand references.",
+  "localBasePath": "/catalog",
+  "remoteDesignMdBase": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md",
+  "attribution": {
+    "designMd": "Individual DESIGN.md files from VoltAgent/awesome-design-md and getdesign.md retain their original analyzedBy/source/license headers.",
+    "inspirations": [
+      "ekmas/neobrutalism-components (MIT)",
+      "neobrutalism/neobrutalism / RetroUI (MIT)",
+      "ANIBIT14/boldkit (MIT)",
+      "rough-stuff/rough & rough-notation (MIT)",
+      "papercss/papercss (ISC)",
+      "chr15m/DoodleCSS (MIT)",
+      "excalidraw/excalidraw (MIT)",
+      "sylvesterworks/nostalgia-ui (MIT)",
+      "opendoodles.com (CC0 / Free Commercial Use)"
+    ]
+  },
+  "files": {
+    "vocabulary": "/catalog/vocabulary.json",
+    "brands": "/catalog/design-brands.json"
+  }
+}
