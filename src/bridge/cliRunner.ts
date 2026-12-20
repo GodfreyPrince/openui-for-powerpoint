@@ -452,10 +452,46 @@ export interface EnrichedPresentationContext extends PresentationSnapshot {
   ooxmlBySlide?: Record<number, OoxmlSlideSummary>;
 }
 
+function buildEnrichedPath(): string {
+  const current = process.env.PATH || process.env.Path || "";
+  const sep = process.platform === "win32" ? ";" : ":";
+  const parts = current.split(sep).filter(Boolean);
+  const seen = new Set(parts.map((p) => (process.platform === "win32" ? p.toLowerCase() : p)));
+  const home = os.homedir();
+  const extras =
+    process.platform === "win32"
+      ? [
+          process.env.APPDATA ? path.join(process.env.APPDATA, "npm") : "",
+          path.join(home, ".opencode", "bin"),
+          path.join(home, ".local", "bin"),
+          path.join(home, ".bun", "bin"),
+          process.env.LOCALAPPDATA ? path.join(process.env.LOCALAPPDATA, "Programs", "nodejs") : "",
+        ]
+      : [
+          path.join(home, ".local", "bin"),
+          path.join(home, ".opencode", "bin"),
+          path.join(home, ".bun", "bin"),
+          "/usr/local/bin",
+        ];
+  for (const dir of extras) {
+    if (!dir) continue;
+    const key = process.platform === "win32" ? dir.toLowerCase() : dir;
+    if (!seen.has(key)) {
+      parts.push(dir);
+      seen.add(key);
+    }
+  }
+  return parts.join(sep);
+}
+
+if (process.platform === "win32") {
+  process.env.PATH = buildEnrichedPath();
+}
+
 function findCommandOnPath(cmd: string): Promise<string | null> {
   const tool = process.platform === "win32" ? "where.exe" : "which";
   return new Promise((resolve) => {
-    execFile(tool, [cmd], { timeout: 2500 }, (err, stdout) => {
+    execFile(tool, [cmd], { env: { ...process.env, PATH: buildEnrichedPath() }, timeout: 2500 }, (err, stdout) => {
       if (err) {
         resolve(null);
         return;
