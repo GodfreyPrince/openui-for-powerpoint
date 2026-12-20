@@ -719,13 +719,14 @@ body {
 
 .model-row {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
   align-items: stretch;
 }
 
 .model-row input {
-  flex: 1;
-  min-width: 0;
+  flex: 1 1 155px;
+  min-width: 140px;
 }
 
 .icon-sq-btn {
@@ -746,26 +747,31 @@ body {
 }
 
 .model-dropdown {
-  max-height: 155px;
+  max-height: 220px;
   overflow-y: auto;
+  overscroll-behavior: contain;
   background: var(--paper);
   border: var(--stroke) solid var(--ink);
   border-radius: 9px;
   box-shadow: 3px 3px 0 var(--ink);
-  display: flex;
-  flex-direction: column;
+  display: block;
   z-index: 20;
 }
 
 .model-option-btn {
+  display: block;
+  width: 100%;
+  flex-shrink: 0;
+  min-height: 28px;
+  line-height: 1.35;
   border: 0;
   border-bottom: 1px solid rgb(20 13 10 / 0.12);
   background: transparent;
   color: var(--ink);
   text-align: left;
-  padding: 5px 8px;
+  padding: 6px 10px;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   cursor: pointer;
   white-space: nowrap;
   overflow: hidden;
