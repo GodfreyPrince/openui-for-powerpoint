@@ -905,13 +905,15 @@ export class OfficePowerPointDriver implements PowerPointDriver {
 
       const beforeIds = new Set(slides.items.map((s) => s.id));
       const oldSlide = slideIndex < slides.items.length ? slides.items[slideIndex] : undefined;
+      let keepSelectedIds: string[] = [];
       let oldSlideWasSelected = false;
-      if (oldSlide && options?.autoSelect !== true) {
+      if (slides.items.length > 0 && options?.autoSelect !== true) {
         try {
           const sel = context.presentation.getSelectedSlides();
           sel.load("items/id");
           await context.sync();
-          oldSlideWasSelected = sel.items.some((s) => s.id === oldSlide.id);
+          keepSelectedIds = sel.items.map((s) => s.id);
+          oldSlideWasSelected = Boolean(oldSlide && keepSelectedIds.includes(oldSlide.id));
         } catch {
           // Optional on older hosts
         }
@@ -926,6 +928,15 @@ export class OfficePowerPointDriver implements PowerPointDriver {
       }
 
       pres.insertSlidesFromBase64(b64, insertOpts);
+      // Immediately counter PowerPoint desktop's auto-jump onto newly inserted slides
+      // BEFORE sync() so the user stays calmly on Slide 1 during Preview All / multi-version renders.
+      if (options?.autoSelect !== true && keepSelectedIds.length > 0 && !oldSlideWasSelected) {
+        try {
+          context.presentation.setSelectedSlides(keepSelectedIds);
+        } catch {
+          // Optional
+        }
+      }
       await context.sync();
 
       slides.load("items/id");
@@ -952,6 +963,12 @@ export class OfficePowerPointDriver implements PowerPointDriver {
       if (options?.autoSelect === true || oldSlideWasSelected) {
         try {
           context.presentation.setSelectedSlides([newSlide.id]);
+        } catch {
+          // Optional
+        }
+      } else if (keepSelectedIds.length > 0) {
+        try {
+          context.presentation.setSelectedSlides(keepSelectedIds);
         } catch {
           // Optional
         }

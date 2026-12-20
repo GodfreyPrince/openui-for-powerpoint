@@ -3848,17 +3848,38 @@ function renderNode(
       const firstX = left + slotW / 2;
       const lastX = left + (items.length - 1) * slotW + slotW / 2;
 
+      const stepEra = resolveEra(ctx.style);
       if (items.length > 1) {
-        builder.addShape({
-          kind: "line",
-          id: builder.nextId("steps-track"),
-          left: firstX,
-          top: trackY,
-          width: Math.max(1, lastX - firstX),
-          height: 1,
-          color: ctx.dark ? pal.borderDark : pal.borderStrong,
-          weight: 1.5,
-        });
+        if (stepEra.sketchRoughness > 0) {
+          // Draw segment connectors strictly between Rough.js circle edges so lines never cut across icons
+          for (let i = 0; i < items.length - 1; i++) {
+            const segX1 = left + i * slotW + slotW / 2 + 20;
+            const segX2 = left + (i + 1) * slotW + slotW / 2 - 20;
+            if (segX2 > segX1 + 2) {
+              builder.addShape({
+                kind: "line",
+                id: builder.nextId(`steps-track-${i}`),
+                left: segX1,
+                top: trackY,
+                width: segX2 - segX1,
+                height: 1,
+                color: ctx.dark ? pal.borderDark : pal.borderStrong,
+                weight: 1.5,
+              });
+            }
+          }
+        } else {
+          builder.addShape({
+            kind: "line",
+            id: builder.nextId("steps-track"),
+            left: firstX,
+            top: trackY,
+            width: Math.max(1, lastX - firstX),
+            height: 1,
+            color: ctx.dark ? pal.borderDark : pal.borderStrong,
+            weight: 1.5,
+          });
+        }
       }
 
       const squareNode =
@@ -3870,7 +3891,6 @@ function renderNode(
         comp === "tufte-paper" ||
         comp === "executive-navy";
       const isBrutalStep = comp === "brutalist-poster" || comp === "gumroad-pop";
-      const stepEra = resolveEra(ctx.style);
 
       for (let i = 0; i < items.length; i++) {
         const cx = left + i * slotW + slotW / 2;
