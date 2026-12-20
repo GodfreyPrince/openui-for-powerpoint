@@ -42,6 +42,7 @@ import {
   applyWindowsPowerPointSections,
   type PowerPointSectionInput,
 } from "./windowsSections.ts";
+import { DESIGN_MCP_SERVERS, queryDesignMcpServer } from "./designMcp.ts";
 import { parseDesignMd } from "../themes/designMdParser.ts";
 import {
   COLOR_PALETTES,
@@ -552,6 +553,63 @@ async function handleRequest(
       });
     } catch (err) {
       sendJson(res, 502, {
+        ok: false,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+    return;
+  }
+
+  if (urlPath === "/api/design-mcps" && req.method === "GET") {
+    sendJson(res, 200, {
+      ok: true,
+      servers: DESIGN_MCP_SERVERS,
+      builtinIconCount: 22246,
+      iconLibraries: ["lucide", "tabler", "ph", "simple-icons"],
+      stickers: ["burst", "star", "daisy", "sparkle", "orbit"],
+      nativeShapes: [
+        "star4",
+        "star5",
+        "star8",
+        "star12",
+        "star16",
+        "seal",
+        "lightning",
+        "diamond",
+        "hexagon",
+        "octagon",
+        "plus",
+        "foldedCorner",
+        "gear",
+      ],
+    });
+    return;
+  }
+
+  if (urlPath === "/api/design-mcps/query" && req.method === "POST") {
+    try {
+      const body = (await readJsonBody(req)) as {
+        serverId?: string;
+        toolName?: string;
+        args?: Record<string, unknown>;
+        timeoutMs?: number;
+      };
+      if (body.serverId !== "neobrutalism" && body.serverId !== "boldkit") {
+        sendJson(res, 400, {
+          ok: false,
+          error: "Specify serverId as 'neobrutalism' or 'boldkit'.",
+        });
+        return;
+      }
+      const result = await queryDesignMcpServer({
+        serverId: body.serverId,
+        toolName: typeof body.toolName === "string" ? body.toolName : undefined,
+        args: body.args && typeof body.args === "object" ? body.args : undefined,
+        timeoutMs: typeof body.timeoutMs === "number" ? body.timeoutMs : undefined,
+      });
+      sendJson(res, result.ok ? 200 : 502, result);
+    } catch (err) {
+      sendJson(res, 400, {
         ok: false,
         error: err instanceof Error ? err.message : String(err),
       });

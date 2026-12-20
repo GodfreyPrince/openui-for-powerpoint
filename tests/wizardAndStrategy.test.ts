@@ -273,7 +273,7 @@ describe("Zero-friction 4-step studio, X-Ray spec, overrides & slide-by-slide st
           expect(shape.left + shape.width).toBeLessThanOrEqual(SLIDE_WIDTH + 1);
           expect(shape.top + shape.height).toBeLessThanOrEqual(SLIDE_HEIGHT + 1);
           const isChrome =
-            /footer|folio-bg|vgrid|frame|corner|accent-bar|accent-block|monolith|grid|band|border|panel|rail-div|plate|side|bauhaus-(ochre|v|margin)|atelier-(mat|inner-mat)|bp-mark|brutal-ember|acid-br|gum-pink|spunk-left/.test(
+            /footer|folio-bg|vgrid|frame|corner|accent-bar|accent-block|monolith|grid|band|border|panel|rail-div|plate|side|bauhaus-(ochre|v|margin)|atelier-(mat|inner-mat)|bp-mark|brutal-(ember|bottom-ember|top|mark|dot|star)|acid-br|gum-(pink|bolt)|spunk-left|decor-layer|title-emphasis/.test(
               shape.id,
             );
           if (!isChrome) {

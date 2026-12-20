@@ -53,8 +53,10 @@ export const Card = defineComponent({
     body: z.string().optional(),
     children: z.array(z.any()).optional(),
     accent: z.boolean().optional(),
+    icon: z.string().optional(),
   }),
-  description: "Rounded surface card with optional title, body, nested components, and accent border.",
+  description:
+    "Surface card with optional title, body, nested components, accent border, and semantic icon (e.g. 'shield-check', 'tabler:flame', 'simple-icons:stripe').",
   component: noopComponent,
 });
 
@@ -64,8 +66,10 @@ export const Callout = defineComponent({
     text: z.string(),
     title: z.string().optional(),
     tone: z.enum(["info", "success", "warning"]).optional(),
+    icon: z.string().optional(),
   }),
-  description: "Highlighted callout banner with a semantic left accent bar.",
+  description:
+    "Highlighted callout banner with semantic left accent bar and crisp vector icon.",
   component: noopComponent,
 });
 
@@ -76,8 +80,10 @@ export const Metric = defineComponent({
     value: z.string(),
     delta: z.string().optional(),
     trend: z.enum(["up", "down", "neutral"]).optional(),
+    icon: z.string().optional(),
   }),
-  description: "KPI metric card displaying a label, large hero number, and optional trend badge.",
+  description:
+    "KPI metric card displaying a label, large hero number, trend badge, and optional Lucide/Tabler/Phosphor icon.",
   component: noopComponent,
 });
 
@@ -157,8 +163,10 @@ export const Button = defineComponent({
   props: z.object({
     label: z.string(),
     action: z.string().optional(),
+    icon: z.string().optional(),
   }),
-  description: "Interactive button fallback: rendered as a pill shape with action details in speaker notes.",
+  description:
+    "Interactive button rendered as a styled shape with optional vector icon and action details in speaker notes.",
   component: noopComponent,
 });
 

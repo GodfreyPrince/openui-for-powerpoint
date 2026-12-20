@@ -39,6 +39,7 @@ import {
   buildStylePromptSentence,
   type PreviewElementId,
 } from "../themes/styleSpec.ts";
+import { preloadDefaultIcons } from "../library/iconResolver.ts";
 import { renderIconSvg, searchIcons, type IconLibraryId } from "./iconCatalog.ts";
 import { renderMascotSvg } from "./mascot.ts";
 import { renderSlideSvg } from "./svgPreview.ts";
@@ -1881,6 +1882,7 @@ async function init(): Promise<void> {
   syncEnginePanels();
   initFeedbackTuners();
   refreshPreviewAll();
+  void preloadDefaultIcons().then(() => refreshPreviewAll());
   void loadBrandCatalog();
   void refreshIcons();
 

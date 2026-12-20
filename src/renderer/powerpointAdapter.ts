@@ -3,6 +3,7 @@ import {
   type LineShapeSpec,
   type RectShapeSpec,
   type ShapeSpec,
+  type SvgShapeSpec,
   type TableShapeSpec,
   type TextBoxShapeSpec,
 } from "../layout/slideLayout.ts";
@@ -192,7 +193,7 @@ export class MockPowerPointDriver implements PowerPointDriver {
           width: sh.width,
           height: sh.height,
           text:
-            sh.kind === "textbox" || (sh.kind !== "line" && sh.kind !== "table")
+            sh.kind === "textbox" || (sh.kind !== "line" && sh.kind !== "table" && sh.kind !== "svg")
               ? sh.text
               : undefined,
           tableValues: sh.kind === "table" ? [sh.headers, ...sh.rows] : undefined,
@@ -246,7 +247,7 @@ export class MockPowerPointDriver implements PowerPointDriver {
           if (op.fontSize) shape.fontSize = op.fontSize;
           if (op.bold !== undefined) shape.bold = op.bold;
           applied += 1;
-        } else if (shape.kind !== "line" && shape.kind !== "table") {
+        } else if (shape.kind !== "line" && shape.kind !== "table" && shape.kind !== "svg") {
           shape.text = op.text;
           if (op.fontColor) shape.textColor = op.fontColor;
           if (op.fontSize) shape.fontSize = op.fontSize;
@@ -269,7 +270,7 @@ export class MockPowerPointDriver implements PowerPointDriver {
         if (op.top !== undefined) shape.top = op.top;
         if (op.width !== undefined) shape.width = op.width;
         if (op.height !== undefined) shape.height = op.height;
-        if (op.fillColor && shape.kind !== "line" && shape.kind !== "table") {
+        if (op.fillColor && shape.kind !== "line" && shape.kind !== "table" && shape.kind !== "svg") {
           shape.fillColor = op.fillColor;
         }
         applied += 1;
@@ -347,17 +348,69 @@ function applyTextBoxSpec(slide: PowerPoint.Slide, spec: TextBoxShapeSpec): void
   tr.paragraphFormat.horizontalAlignment = toHorizontalAlign(spec.align);
 }
 
+type NativeGeoShapeLiteral =
+  | "Chevron"
+  | "Ellipse"
+  | "RightArrow"
+  | "RoundRectangle"
+  | "Rectangle"
+  | "Star4"
+  | "Star5"
+  | "Star8"
+  | "Star12"
+  | "Star16"
+  | "IrregularSeal1"
+  | "LightningBolt"
+  | "Diamond"
+  | "Hexagon"
+  | "Octagon"
+  | "Plus"
+  | "FoldedCorner"
+  | "Gear6";
+
+function toGeoType(kind: RectShapeSpec["kind"]): NativeGeoShapeLiteral {
+  switch (kind) {
+    case "chevron":
+      return "Chevron";
+    case "ellipse":
+      return "Ellipse";
+    case "rightArrow":
+      return "RightArrow";
+    case "roundedRect":
+      return "RoundRectangle";
+    case "star4":
+      return "Star4";
+    case "star5":
+      return "Star5";
+    case "star8":
+      return "Star8";
+    case "star12":
+      return "Star12";
+    case "star16":
+      return "Star16";
+    case "seal":
+      return "IrregularSeal1";
+    case "lightning":
+      return "LightningBolt";
+    case "diamond":
+      return "Diamond";
+    case "hexagon":
+      return "Hexagon";
+    case "octagon":
+      return "Octagon";
+    case "plus":
+      return "Plus";
+    case "foldedCorner":
+      return "FoldedCorner";
+    case "gear":
+      return "Gear6";
+    default:
+      return "Rectangle";
+  }
+}
+
 function applyRectSpec(slide: PowerPoint.Slide, spec: RectShapeSpec): void {
-  const geoType =
-    spec.kind === "chevron"
-      ? "Chevron"
-      : spec.kind === "ellipse"
-        ? "Ellipse"
-        : spec.kind === "rightArrow"
-          ? "RightArrow"
-          : spec.kind === "roundedRect"
-            ? "RoundRectangle"
-            : "Rectangle";
+  const geoType = toGeoType(spec.kind);
 
   const shape = slide.shapes.addGeometricShape(geoType, {
     left: spec.left,
@@ -366,6 +419,21 @@ function applyRectSpec(slide: PowerPoint.Slide, spec: RectShapeSpec): void {
     height: Math.max(4, spec.height),
   });
   shape.name = `${OPENUI_PREFIX}${spec.id}`;
+
+  if (spec.kind === "roundedRect" && typeof spec.cornerRadiusPt === "number") {
+    try {
+      const minSide = Math.max(1, Math.min(spec.width, spec.height));
+      const ratio = Math.max(0.01, Math.min(0.25, spec.cornerRadiusPt / minSide));
+      const maybeAdj = (
+        shape as unknown as { adjustments?: { setItemAt?: (i: number, v: number) => void } }
+      ).adjustments;
+      if (maybeAdj && typeof maybeAdj.setItemAt === "function") {
+        maybeAdj.setItemAt(0, ratio);
+      }
+    } catch {
+      // Adjustments require PowerPointApi 1.10+
+    }
+  }
 
   if (spec.fillColor) {
     shape.fill.setSolidColor(spec.fillColor);
@@ -567,6 +635,71 @@ function applyTableSpec(slide: PowerPoint.Slide, spec: TableShapeSpec): void {
   }
 }
 
+async function insertSvgSpecsAtSlide(
+  slideId: string,
+  specs: SvgShapeSpec[],
+): Promise<void> {
+  if (
+    specs.length === 0 ||
+    typeof Office === "undefined" ||
+    !Office.context?.document?.setSelectedDataAsync
+  ) {
+    return;
+  }
+
+  let knownIds = new Set<string>();
+  await PowerPoint.run(async (context) => {
+    const slides = context.presentation.slides;
+    slides.load("items/id");
+    await context.sync();
+    const target = slides.items.find((s) => s.id === slideId);
+    if (!target) return;
+    target.shapes.load("items/id");
+    context.presentation.setSelectedSlides([slideId]);
+    await context.sync();
+    knownIds = new Set(target.shapes.items.map((sh) => sh.id));
+  });
+
+  for (const spec of specs) {
+    try {
+      await new Promise<void>((resolve, reject) => {
+        Office.context.document.setSelectedDataAsync(
+          spec.svg,
+          {
+            coercionType: Office.CoercionType.XmlSvg,
+            imageLeft: Math.max(0, spec.left),
+            imageTop: Math.max(0, spec.top),
+            imageWidth: Math.max(4, spec.width),
+            imageHeight: Math.max(4, spec.height),
+          },
+          (result) => {
+            if (result.status === Office.AsyncResultStatus.Succeeded) resolve();
+            else reject(new Error(result.error?.message || "XmlSvg insert failed"));
+          },
+        );
+      });
+    } catch {
+      // Older Office hosts may reject XmlSvg — skip gracefully without blocking slide render
+    }
+  }
+
+  await PowerPoint.run(async (context) => {
+    const slides = context.presentation.slides;
+    slides.load("items/id");
+    await context.sync();
+    const target = slides.items.find((s) => s.id === slideId);
+    if (!target) return;
+    target.shapes.load("items/id,items/name");
+    await context.sync();
+    const added = target.shapes.items.filter((sh) => !knownIds.has(sh.id));
+    added.forEach((sh, idx) => {
+      const spec = specs[idx];
+      sh.name = `${OPENUI_PREFIX}${spec ? spec.id : `svg-${idx}`}`;
+    });
+    await context.sync();
+  });
+}
+
 interface BlankLayoutHandle {
   slideMasterId: string;
   layoutId: string;
@@ -667,18 +800,36 @@ export class OfficePowerPointDriver implements PowerPointDriver {
   ): Promise<void> {
     if (!this.isHostAvailable) return;
 
+    const backSvgs = shapes.filter(
+      (s): s is SvgShapeSpec => s.kind === "svg" && s.layer !== "front",
+    );
+    const frontSvgs = shapes.filter(
+      (s): s is SvgShapeSpec => s.kind === "svg" && s.layer === "front",
+    );
+    const nativeShapes = shapes.filter((s) => s.kind !== "svg");
+    const hasSvg = backSvgs.length > 0 || frontSvgs.length > 0;
+    const canInsertSvg =
+      hasSvg &&
+      typeof Office !== "undefined" &&
+      Boolean(Office.context?.document?.setSelectedDataAsync);
+
+    let targetSlideId = "";
+    let origSelectedIds: string[] = [];
+
     await PowerPoint.run(async (context) => {
       const slides = context.presentation.slides;
       slides.load("items/id");
       await context.sync();
 
-      let keepSelectedIds: string[] = [];
-      if (options?.autoSelect !== true && slides.items.length <= slideIndex && slides.items.length > 0) {
+      if (
+        slides.items.length > 0 &&
+        (canInsertSvg || (options?.autoSelect !== true && slides.items.length <= slideIndex))
+      ) {
         try {
           const sel = context.presentation.getSelectedSlides();
           sel.load("items/id");
           await context.sync();
-          keepSelectedIds = sel.items.map((s) => s.id);
+          origSelectedIds = sel.items.map((s) => s.id);
         } catch {
           // Optional on older hosts
         }
@@ -695,16 +846,8 @@ export class OfficePowerPointDriver implements PowerPointDriver {
         await context.sync();
       }
 
-      if (keepSelectedIds.length > 0) {
-        try {
-          context.presentation.setSelectedSlides(keepSelectedIds);
-          await context.sync();
-        } catch {
-          // Optional on older hosts
-        }
-      }
-
       const slide = slides.items[slideIndex];
+      targetSlideId = slide.id;
       slide.shapes.load("items/name,items/type");
       await context.sync();
 
@@ -757,24 +900,22 @@ export class OfficePowerPointDriver implements PowerPointDriver {
         // Older PowerPointApi hosts may not support SlideBackground (1.10)
       }
 
-      for (const spec of shapes) {
-        switch (spec.kind) {
-          case "textbox":
-            applyTextBoxSpec(slide, spec);
-            break;
-          case "rect":
-          case "roundedRect":
-          case "chevron":
-          case "ellipse":
-          case "rightArrow":
-            applyRectSpec(slide, spec);
-            break;
-          case "line":
-            applyLineSpec(slide, spec);
-            break;
-          case "table":
-            applyTableSpec(slide, spec);
-            break;
+      if (!(canInsertSvg && backSvgs.length > 0)) {
+        for (const spec of nativeShapes) {
+          switch (spec.kind) {
+            case "textbox":
+              applyTextBoxSpec(slide, spec);
+              break;
+            case "line":
+              applyLineSpec(slide, spec);
+              break;
+            case "table":
+              applyTableSpec(slide, spec);
+              break;
+            default:
+              applyRectSpec(slide, spec);
+              break;
+          }
         }
       }
 
@@ -802,16 +943,72 @@ export class OfficePowerPointDriver implements PowerPointDriver {
         }
       }
 
-      if (options?.autoSelect === true) {
+      if (!canInsertSvg && origSelectedIds.length > 0 && options?.autoSelect !== true) {
+        try {
+          context.presentation.setSelectedSlides(origSelectedIds);
+        } catch {
+          // Optional
+        }
+      }
+      if (!canInsertSvg && options?.autoSelect === true) {
         try {
           context.presentation.setSelectedSlides([slide.id]);
         } catch {
-          // Auto-selecting the active slide is optional on older hosts
+          // Optional
         }
       }
 
       await context.sync();
     });
+
+    if (canInsertSvg && targetSlideId) {
+      if (backSvgs.length > 0) {
+        await insertSvgSpecsAtSlide(targetSlideId, backSvgs);
+        await PowerPoint.run(async (context) => {
+          const slides = context.presentation.slides;
+          slides.load("items/id");
+          await context.sync();
+          const slide = slides.items.find((s) => s.id === targetSlideId);
+          if (!slide) return;
+          for (const spec of nativeShapes) {
+            switch (spec.kind) {
+              case "textbox":
+                applyTextBoxSpec(slide, spec);
+                break;
+              case "line":
+                applyLineSpec(slide, spec);
+                break;
+              case "table":
+                applyTableSpec(slide, spec);
+                break;
+              default:
+                applyRectSpec(slide, spec);
+                break;
+            }
+          }
+          await context.sync();
+        });
+      }
+      if (frontSvgs.length > 0) {
+        await insertSvgSpecsAtSlide(targetSlideId, frontSvgs);
+      }
+      const restoreIds =
+        options?.autoSelect === true
+          ? [targetSlideId]
+          : origSelectedIds.length > 0
+            ? origSelectedIds
+            : [];
+      if (restoreIds.length > 0) {
+        try {
+          await PowerPoint.run(async (context) => {
+            context.presentation.setSelectedSlides(restoreIds);
+            await context.sync();
+          });
+        } catch {
+          // Optional
+        }
+      }
+    }
   }
 
   async trimSlidesTo(count: number): Promise<void> {

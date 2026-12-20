@@ -30,9 +30,13 @@ function renderShapeSvg(
   shape: ShapeSpec,
   ctx?: { era: EraTokens; style: DeckStyleConfig; barIdx: { n: number } },
 ): string {
-  const font = shape.kind !== "line" && shape.kind !== "table" && shape.fontFamily
-    ? `${shape.fontFamily}, Segoe UI, sans-serif`
-    : "Segoe UI, sans-serif";
+  const font =
+    shape.kind !== "line" &&
+    shape.kind !== "table" &&
+    shape.kind !== "svg" &&
+    shape.fontFamily
+      ? `${shape.fontFamily}, Segoe UI, sans-serif`
+      : "Segoe UI, sans-serif";
   const era = ctx?.era;
   const rough = era && era.sketchRoughness > 0;
   const series = ctx?.style.palette.chartSeries;
@@ -68,6 +72,78 @@ function renderShapeSvg(
         )
         .join("");
       return `${poly}<text x="${cx}" y="${baseY}" text-anchor="middle" font-family="${font}" font-size="${shape.fontSize ?? 12}" font-weight="${shape.bold ? 700 : 400}" fill="${shape.textColor ?? THEME.white}">${tspans}</text>`;
+    }
+
+    case "svg": {
+      const inner = shape.svg
+        .replace(/^<\?xml[^>]*\?>\s*/i, "")
+        .replace(/^<svg\b([^>]*)>/i, (_m, attrs: string) => {
+          const vb = attrs.match(/viewBox="([^"]+)"/i)?.[1];
+          return `<svg x="${shape.left}" y="${shape.top}" width="${shape.width}" height="${shape.height}"${vb ? ` viewBox="${vb}"` : ""} preserveAspectRatio="xMidYMid meet">`;
+        });
+      return inner;
+    }
+
+    case "star4":
+    case "star5":
+    case "star8":
+    case "star12":
+    case "star16":
+    case "seal":
+    case "lightning":
+    case "diamond":
+    case "hexagon":
+    case "octagon":
+    case "plus":
+    case "foldedCorner":
+    case "gear": {
+      const cx = shape.left + shape.width / 2;
+      const cy = shape.top + shape.height / 2;
+      const rx = shape.width / 2;
+      const ry = shape.height / 2;
+      const fill = shape.fillColor ?? "none";
+      const stroke = shape.borderColor ?? "none";
+      const strokeW = shape.borderColor ? (shape.borderWeight ?? 1) : 0;
+      let points = "";
+      if (shape.kind === "diamond") {
+        points = `${cx},${shape.top} ${shape.left + shape.width},${cy} ${cx},${shape.top + shape.height} ${shape.left},${cy}`;
+      } else if (shape.kind === "lightning") {
+        const l = shape.left, t = shape.top, w = shape.width, h = shape.height;
+        points = `${l + w * 0.56},${t} ${l + w * 0.14},${t + h * 0.56} ${l + w * 0.46},${t + h * 0.56} ${l + w * 0.36},${t + h} ${l + w * 0.86},${t + h * 0.42} ${l + w * 0.54},${t + h * 0.42}`;
+      } else {
+        const n =
+          shape.kind === "star4"
+            ? 8
+            : shape.kind === "star5"
+              ? 10
+              : shape.kind === "star8"
+                ? 16
+                : shape.kind === "star12" || shape.kind === "gear"
+                  ? 24
+                  : shape.kind === "star16" || shape.kind === "seal"
+                    ? 32
+                    : shape.kind === "hexagon"
+                      ? 6
+                      : shape.kind === "octagon"
+                        ? 8
+                        : 12;
+        const innerR =
+          shape.kind === "hexagon" || shape.kind === "octagon"
+            ? 1
+            : shape.kind === "gear"
+              ? 0.72
+              : shape.kind === "seal"
+                ? 0.76
+                : 0.44;
+        const pts: string[] = [];
+        for (let i = 0; i < n; i++) {
+          const ang = (i * Math.PI * 2) / n - Math.PI / 2;
+          const mult = innerR === 1 ? 1 : i % 2 === 0 ? 1 : innerR;
+          pts.push(`${(cx + Math.cos(ang) * rx * mult).toFixed(1)},${(cy + Math.sin(ang) * ry * mult).toFixed(1)}`);
+        }
+        points = pts.join(" ");
+      }
+      return `<polygon points="${points}" fill="${fill}" stroke="${stroke}" stroke-width="${strokeW}" stroke-linejoin="round" />`;
     }
 
     case "rect":
@@ -583,14 +659,27 @@ export function renderSlideSvg(
     options?.style && era
       ? { era, style: options.style, barIdx: { n: 0 } }
       : undefined;
+  const hasDecorLayer = slide.shapes.some(
+    (s) => s.kind === "svg" && s.id.endsWith("-decor-layer"),
+  );
+  const hasTitleEmphasis = slide.shapes.some(
+    (s) => s.kind === "svg" && s.id.includes("title-emphasis"),
+  );
   const pattern =
-    options?.style && era ? renderEraPattern(era, options.style) : { defs: "", layer: "" };
+    options?.style && era && !hasDecorLayer
+      ? renderEraPattern(era, options.style)
+      : { defs: "", layer: "" };
   const arrowDefs = options?.showAnatomy
     ? `<marker id="el-arrow-def" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#E04819" /></marker><marker id="el-arrow-sel" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#FFC531" /></marker>`
     : "";
   const allDefs = `${pattern.defs}${arrowDefs}`;
-  const emphasis = options?.style ? renderEmphasisMark(slide, options.style) : "";
-  const inner = slide.shapes
+  const emphasis =
+    options?.style && !hasTitleEmphasis ? renderEmphasisMark(slide, options.style) : "";
+  const backLayer = slide.shapes.filter((s) => s.kind === "svg" && s.layer !== "front");
+  const nativeLayer = slide.shapes.filter((s) => s.kind !== "svg");
+  const frontLayer = slide.shapes.filter((s) => s.kind === "svg" && s.layer === "front");
+  const orderedShapes = [...backLayer, ...nativeLayer, ...frontLayer];
+  const inner = orderedShapes
     .map((s) => {
       if (
         options?.style?.customTitleColor &&

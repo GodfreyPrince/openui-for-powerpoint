@@ -13,6 +13,7 @@ import type {
   PresentationSnapshot,
   SlideEditOp,
 } from "../renderer/powerpointAdapter.ts";
+import { DESIGN_MCP_SERVERS } from "./designMcp.ts";
 import { parseDesignMd } from "../themes/designMdParser.ts";
 import {
   COLOR_PALETTES,
@@ -932,6 +933,18 @@ export class BridgeController {
                     five: [...EXPLORE_5_STYLE_IDS],
                     ten: EXPLORE_10_STYLE_IDS,
                   },
+                  iconLibraries: {
+                    total: 22246,
+                    prefixes: ["lucide", "tabler", "ph", "simple-icons"],
+                    usage:
+                      "Pass optional icon arg on Metric, Card, Callout, Button (e.g. 'rocket', 'shield-check', 'tabler:flame', 'simple-icons:stripe'). Omitted icons auto-match semantically.",
+                  },
+                  builtinDecor: {
+                    stickers: ["burst", "star", "daisy", "sparkle", "orbit"],
+                    roughEmphasis: ["underline", "highlight", "circle", "box", "bracket", "strike-through"],
+                    nativeShapes: ["star4", "star5", "star8", "star12", "star16", "seal", "lightning", "diamond", "hexagon", "octagon", "plus", "foldedCorner", "gear"],
+                  },
+                  externalDesignMcps: DESIGN_MCP_SERVERS,
                 },
                 null,
                 2,
