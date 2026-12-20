@@ -258,7 +258,7 @@ export class StreamingDeckRenderer {
         await this.driver.prepareSlides(totalNeeded);
         for (let i = 0; i < totalSlides; i++) {
           const slide = layout.slides[i];
-          const targetIdx = startOffset + slide.index;
+          const targetIdx = startOffset + i;
           const label = slide.versionName || slide.title;
           options?.onSlideProgress?.(i + 1, totalSlides, label);
           const nextHash = hashSlide(slide);
@@ -285,7 +285,7 @@ export class StreamingDeckRenderer {
           );
           if (err) {
             slideErrors.push(err);
-          } else if (startOffset === 0) {
+          } else {
             this.slideHashes.set(targetIdx, nextHash);
           }
           if (totalSlides > 5 && i < totalSlides - 1) {

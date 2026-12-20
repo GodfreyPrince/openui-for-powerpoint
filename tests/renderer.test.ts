@@ -3,6 +3,8 @@ import { SAMPLE_DECK } from "../src/demo/sampleDeck.ts";
 import { buildVersionGallery, composeApprovedDeck } from "../src/layout/versionGallery.ts";
 import { StreamingDeckRenderer } from "../src/renderer/deckRenderer.ts";
 import { MockPowerPointDriver } from "../src/renderer/powerpointAdapter.ts";
+import { resolveStyleConfig } from "../src/themes/designSystems.ts";
+import { STYLE_PREVIEW_DECK, buildPreviewSlides } from "../src/themes/styleSpec.ts";
 
 describe("StreamingDeckRenderer with MockPowerPointDriver", () => {
   it("streams chunks sequentially and only redraws slides whose content changed", async () => {
@@ -126,5 +128,46 @@ describe("StreamingDeckRenderer with MockPowerPointDriver", () => {
     await renderer.flush();
     expect(driver.slides.length).toBe(6);
     expect(driver.slides[1].shapes.some((s) => s.kind === "textbox" && s.text.includes("Redesigned Slide Two"))).toBe(true);
+  });
+
+  it("renders multi-style preview sections across distinct sequential slides without overwriting slides 0-3", async () => {
+    const driver = new MockPowerPointDriver();
+    const renderer = new StreamingDeckRenderer({ driver, throttleMs: 0 });
+    const styleIds = ["burn-the-chat", "neobrutalism-sky", "kinfolk-editorial", "nocturne-gallery"];
+    const gallery = buildVersionGallery({ openui: STYLE_PREVIEW_DECK, styleIds });
+
+    await renderer.reset(false);
+    for (const ver of gallery.versions) {
+      await renderer.renderPreparedLayout(
+        { width: 960, height: 540, slides: ver.slides },
+        "",
+        {
+          startSlideIndex: ver.startSlideIndex,
+          trimAfter: false,
+          autoSelect: false,
+          clearAllExisting: true,
+        },
+      );
+    }
+
+    expect(driver.slides.length).toBe(16);
+    for (let i = 0; i < 16; i++) {
+      expect(driver.slides[i].shapes.length).toBeGreaterThan(0);
+    }
+    const versionTags = [0, 4, 8, 12].map((i) => driver.slides[i].tags?.OPENUI_VERSION);
+    expect(new Set(versionTags).size).toBe(4);
+
+    // Also guard direct un-reindexed concatenation: startOffset + i must place slides 4..7 sequentially
+    const driver2 = new MockPowerPointDriver();
+    const renderer2 = new StreamingDeckRenderer({ driver: driver2, throttleMs: 0 });
+    const sA = buildPreviewSlides(resolveStyleConfig({ presetId: "burn-the-chat" }));
+    const sB = buildPreviewSlides(resolveStyleConfig({ presetId: "nocturne-gallery" }));
+    await renderer2.renderPreparedLayout({ width: 960, height: 540, slides: [...sA, ...sB] }, "", {
+      trimAfter: true,
+      autoSelect: false,
+      clearAllExisting: true,
+    });
+    expect(driver2.slides.length).toBe(8);
+    expect(driver2.slides[0].backgroundColor).not.toBe(driver2.slides[4].backgroundColor);
   });
 });

@@ -8,6 +8,7 @@ import type {
   ReasoningEffort,
 } from "../bridge/cliRunner.ts";
 import type { BridgeEvent, StylePatchPayload } from "../bridge/mcpHandler.ts";
+import { buildVersionGallery } from "../layout/versionGallery.ts";
 import { StreamingDeckRenderer } from "../renderer/deckRenderer.ts";
 import {
   MockPowerPointDriver,
@@ -18,7 +19,6 @@ import {
 import { parseDesignMd } from "../themes/designMdParser.ts";
 import {
   COLOR_PALETTES,
-  EXPLORE_MIX_REBEL_IDS,
   STYLE_ERAS,
   STYLE_PRESETS,
   TYPOGRAPHY_PAIRINGS,
@@ -34,6 +34,7 @@ import {
 import {
   PREVIEW_ELEMENTS,
   PREVIEW_SLIDE_LABELS,
+  STYLE_PREVIEW_DECK,
   buildPreviewSlides,
   buildStylePromptSentence,
   type PreviewElementId,
@@ -249,6 +250,8 @@ let syncStyleToPrompt = true;
 let requestedSlideCount: number | "auto" = "auto";
 let hoppedStyles: Array<{ id: string; name: string; startSlide: number; count: number }> = [];
 let activeHopIdx = 0;
+let previewAllRunning = false;
+let previewAllAbort = false;
 
 let clarifyHistory: GrillTurnMessage[] = [];
 let clarifyBasePrompt = "";
@@ -681,11 +684,14 @@ async function pushPreviewSlidesToPowerPoint(cfg = currentStyleConfig()): Promis
     return;
   }
   try {
+    hoppedStyles = [];
+    renderSectionHopper();
     renderer.setStyle(cfg);
     const slides = buildPreviewSlides(cfg);
     await renderer.renderPreparedLayout({ width: 960, height: 540, slides }, "", {
       trimAfter: true,
       autoSelect: true,
+      clearAllExisting: true,
     });
     setStatus(`Updated PowerPoint with 4 sample slides (${cfg.presetId}).`);
   } catch (err) {
@@ -694,38 +700,99 @@ async function pushPreviewSlidesToPowerPoint(cfg = currentStyleConfig()): Promis
 }
 
 async function previewAllStylesInPowerPoint(): Promise<void> {
-  const picks = [...EXPLORE_MIX_REBEL_IDS].slice(0, 6);
-  const entries: Array<{ id: string; name: string; startSlide: number; count: number }> = [];
-  const allSlides = [];
-  let cursor = 0;
-
-  for (const id of picks) {
-    const preset = STYLE_PRESETS.find((p) => p.id === id);
-    if (!preset) continue;
-    const cfg = resolveStyleConfig({ presetId: id });
-    const slides = buildPreviewSlides(cfg);
-    entries.push({ id, name: preset.name.replace(/\s*\(.*?\)\s*/g, ""), startSlide: cursor, count: slides.length });
-    allSlides.push(...slides);
-    cursor += slides.length;
-  }
-
-  hoppedStyles = entries;
-  activeHopIdx = 0;
-  renderSectionHopper();
-
-  if (!isOfficeHost) {
-    setStatus(`Prepared ${entries.length} style sections (${allSlides.length} slides). Open inside PowerPoint to jump between them.`);
+  if (previewAllRunning) {
+    previewAllAbort = true;
+    setStatus("Stopping after current style...");
     return;
   }
+
+  const styleIds =
+    activeStyleCategory === "all"
+      ? STYLE_PRESETS.map((p) => p.id)
+      : STYLE_PRESETS.filter((p) => p.category === activeStyleCategory).map((p) => p.id);
+  const gallery = buildVersionGallery({ openui: STYLE_PREVIEW_DECK, styleIds });
+
+  previewAllRunning = true;
+  previewAllAbort = false;
+  hoppedStyles = [];
+  activeHopIdx = 0;
+
+  if (!isOfficeHost) {
+    hoppedStyles = gallery.versions.map((ver) => ({
+      id: ver.styleId,
+      name: ver.styleName.replace(/\s*\(.*?\)\s*/g, ""),
+      startSlide: ver.startSlideIndex,
+      count: ver.slideCount,
+    }));
+    renderSectionHopper();
+    previewAllRunning = false;
+    setStatus(
+      `Prepared ${hoppedStyles.length} style sections (${gallery.combinedSlides.length} slides). Open inside PowerPoint to render them.`,
+    );
+    return;
+  }
+
   try {
-    await renderer.renderPreparedLayout({ width: 960, height: 540, slides: allSlides }, "", {
-      trimAfter: true,
-      autoSelect: true,
-    });
-    await driver.selectSlide?.(0);
-    setStatus(`Rendered ${entries.length} styles into PowerPoint — use the hopper arrows to jump between them.`);
+    await renderer.reset(false);
+    for (let vi = 0; vi < gallery.versions.length; vi++) {
+      if (previewAllAbort) break;
+      const ver = gallery.versions[vi];
+      const cleanName = ver.styleName.replace(/\s*\(.*?\)\s*/g, "");
+      previewAllBtn.textContent = `Stop (${vi + 1}/${gallery.versions.length})`;
+      setStatus(
+        `Rendering ${cleanName} (${vi + 1}/${gallery.versions.length} · Slides ${ver.startSlideIndex + 1}–${ver.startSlideIndex + ver.slideCount})...`,
+      );
+      await renderer.renderPreparedLayout(
+        { width: 960, height: 540, slides: ver.slides },
+        "",
+        {
+          startSlideIndex: ver.startSlideIndex,
+          trimAfter: false,
+          autoSelect: false,
+          clearAllExisting: true,
+        },
+      );
+      hoppedStyles.push({
+        id: ver.styleId,
+        name: cleanName,
+        startSlide: ver.startSlideIndex,
+        count: ver.slideCount,
+      });
+      renderSectionHopper();
+    }
+
+    const totalRendered = hoppedStyles.reduce((sum, e) => sum + e.count, 0);
+    if (totalRendered > 0) {
+      await driver.trimSlidesTo?.(totalRendered);
+      try {
+        await fetch("/api/sections", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            sections: hoppedStyles.map((e) => ({
+              name: e.name,
+              startSlide1Based: e.startSlide + 1,
+            })),
+          }),
+        });
+      } catch {
+        // Native PowerPoint sections are Windows COM-only; hopper pills work everywhere.
+      }
+      await driver.selectSlide?.(0);
+      previewedStyleId = hoppedStyles[0].id;
+      activeHopIdx = 0;
+      renderSectionHopper();
+      refreshPreviewAll();
+      setStatus(
+        `Rendered ${hoppedStyles.length} style sections (${totalRendered} slides) in PowerPoint — use the hopper arrows or PowerPoint sections to jump.`,
+      );
+    }
   } catch (err) {
     setStatus(`Preview All error: ${err instanceof Error ? err.message : String(err)}`);
+  } finally {
+    previewAllRunning = false;
+    previewAllAbort = false;
+    previewAllBtn.textContent = "Preview All in PowerPoint";
   }
 }
 
