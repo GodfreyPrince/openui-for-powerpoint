@@ -372,11 +372,11 @@ function renderAnatomyOverlay(
     elements.push(
       `<g class="anatomy-pin${isSelected ? " selected" : ""}" data-element="${pin.elementId}" data-tweak="${esc(pin.tweakPrompt)}" style="cursor:pointer">`,
       `<title>Click to select &amp; tune: ${esc(pin.label)}</title>`,
-      `<path d="${pin.arrowPath}" fill="none" stroke="${strokeCol}" stroke-width="${isSelected ? 3.2 : 2.5}" stroke-linecap="round" stroke-opacity="0.95" />`,
-      `<polygon points="${pin.arrowHeadPoints}" fill="${strokeCol}" />`,
-      `<circle cx="${pin.tx}" cy="${pin.ty}" r="${isSelected ? 7.5 : 5.5}" fill="${strokeCol}" stroke="#FFFFFF" stroke-width="2.2" />`,
-      `<rect x="${pin.pill.x + 2.5}" y="${pin.pill.y + 2.5}" width="${pin.pill.w}" height="${pin.pill.h}" rx="15" fill="#140D0A" fill-opacity="0.34" />`,
-      `<rect x="${pin.pill.x}" y="${pin.pill.y}" width="${pin.pill.w}" height="${pin.pill.h}" rx="15" fill="${pillBg}" stroke="${pillStroke}" stroke-width="${isSelected ? 2.6 : 1.8}" />`,
+      `<path d="${pin.arrowPath}" fill="none" stroke="${strokeCol}" stroke-width="${isSelected ? 3.2 : 2.5}" stroke-linecap="round" stroke-opacity="0.95" pointer-events="none" />`,
+      `<polygon points="${pin.arrowHeadPoints}" fill="${strokeCol}" pointer-events="none" />`,
+      `<circle cx="${pin.tx}" cy="${pin.ty}" r="${isSelected ? 7.5 : 5.5}" fill="${strokeCol}" stroke="#FFFFFF" stroke-width="2.2" pointer-events="none" />`,
+      `<rect x="${pin.pill.x + 2.5}" y="${pin.pill.y + 2.5}" width="${pin.pill.w}" height="${pin.pill.h}" rx="15" fill="#140D0A" fill-opacity="0.34" pointer-events="none" />`,
+      `<rect class="anatomy-pin-hit" x="${pin.pill.x}" y="${pin.pill.y}" width="${pin.pill.w}" height="${pin.pill.h}" rx="15" fill="${pillBg}" stroke="${pillStroke}" stroke-width="${isSelected ? 2.6 : 1.8}" />`,
       `<text x="${pin.pill.x + pin.pill.w / 2}" y="${pin.pill.y + 20}" text-anchor="middle" font-family="Segoe UI, system-ui, sans-serif" font-size="13" font-weight="700" fill="${pillText}">${esc(pin.shortLabel)}</text>`,
       `</g>`,
     );

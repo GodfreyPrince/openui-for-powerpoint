@@ -2112,20 +2112,39 @@ export function resolveStyleConfig(
   const ink = cInk || basePalette.ink;
   const accent = cAccent || basePalette.accent;
 
+  const isAllDark = (partial?.coverMode ?? preset.coverMode) === "all-dark";
+  const canvasDark = isAllDark && cCanvas ? cCanvas : basePalette.canvasDark;
+  const inkOnDark = isAllDark && cInk ? cInk : basePalette.inkOnDark;
   const palette: PaletteTokens = {
     ...basePalette,
     canvasLight,
+    canvasDark,
     surface: cCard || (cCanvas ? mixHex(canvasLight, ink, 0.06) : basePalette.surface),
     surfaceAlt: cCard ? mixHex(cCard, ink, 0.06) : basePalette.surfaceAlt,
+    surfaceDark:
+      isAllDark && cCard
+        ? cCard
+        : isAllDark && cCanvas
+          ? mixHex(canvasDark, inkOnDark, 0.08)
+          : basePalette.surfaceDark,
     ink,
     inkSecondary: cInk ? mixHex(ink, canvasLight, 0.14) : basePalette.inkSecondary,
     muted: cInk || cCanvas ? mixHex(ink, canvasLight, 0.42) : basePalette.muted,
+    inkOnDark,
+    mutedOnDark:
+      isAllDark && (cInk || cCanvas)
+        ? mixHex(inkOnDark, canvasDark, 0.36)
+        : basePalette.mutedOnDark,
     accent,
     accentBright: cAccent || basePalette.accentBright,
     accentSoft: cAccent ? mixHex(accent, canvasLight, 0.72) : basePalette.accentSoft,
     accentTint: cAccent ? mixHex(accent, canvasLight, 0.85) : basePalette.accentTint,
     border: cInk || cCanvas ? mixHex(ink, canvasLight, 0.72) : basePalette.border,
     borderStrong: cInk || basePalette.borderStrong,
+    borderDark:
+      isAllDark && (cInk || cCanvas)
+        ? mixHex(inkOnDark, canvasDark, 0.72)
+        : basePalette.borderDark,
   };
 
   const composition = partial?.composition ?? preset.composition;

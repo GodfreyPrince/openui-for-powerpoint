@@ -3328,19 +3328,8 @@ function renderNode(
       if (count <= 8) {
         const cardH =
           forcedHeight ?? (width < 640 ? 236 : comp === "japanese-ma" ? 244 : 264);
-        const isBrutal = isBrutalSurface(ctx);
-        const boxed =
-          isBrutal ||
-          ctx.style.surfaceMode !== "editorial-rules" ||
-          comp === "swiss-rail" ||
-          comp === "bauhaus-block" ||
-          comp === "blueprint-draft" ||
-          comp === "riso-overprint" ||
-          comp === "acid-wireframe" ||
-          comp === "crt-terminal" ||
-          comp === "industrial-te" ||
-          comp === "neo-tokyo" ||
-          comp === "swiss-punk";
+        const isBrutal = isBrutalSurface(ctx) && ctx.style.surfaceMode === "swiss-grid";
+        const boxed = ctx.style.surfaceMode !== "editorial-rules";
         const boxW = isBrutal ? Math.max(40, width - 4) : width;
         const boxH = isBrutal ? Math.max(40, cardH - 4) : cardH;
         const bBoxKind = brutalBoxKind(ctx.style);
@@ -3383,6 +3372,17 @@ function renderNode(
                   ? pal.borderDark
                   : pal.borderStrong,
             borderWeight: isSoftMat ? undefined : isBrutal ? 2 : 1,
+          });
+        } else {
+          builder.addShape({
+            kind: "line",
+            id: builder.nextId("barchart-top-rule"),
+            left,
+            top,
+            width,
+            height: 1,
+            color: ctx.dark ? pal.borderDark : pal.borderStrong,
+            weight: 1,
           });
         }
 
@@ -3633,12 +3633,8 @@ function renderNode(
       const title = asString(p.title);
       const unit = asString(p.unit);
       const cardH = forcedHeight ?? 200;
-      const isBrutal = comp === "brutalist-poster";
-      const boxed =
-        isBrutal ||
-        comp === "swiss-rail" ||
-        comp === "bauhaus-block" ||
-        comp === "blueprint-draft";
+      const isBrutal = isBrutalSurface(ctx) && ctx.style.surfaceMode === "swiss-grid";
+      const boxed = ctx.style.surfaceMode !== "editorial-rules";
       const boxW = isBrutal ? Math.max(40, width - 4) : width;
       const boxH = isBrutal ? Math.max(40, cardH - 4) : cardH;
 
@@ -3657,6 +3653,7 @@ function renderNode(
         });
       }
       if (boxed) {
+        const isSoftMat = !isBrutal && ctx.style.surfaceMode === "soft-tonal";
         builder.addShape({
           kind: isBrutal ? lcBoxKind : "rect",
           cornerRadiusPt: isBrutal ? lcRadius : undefined,
@@ -3666,8 +3663,25 @@ function renderNode(
           width: boxW,
           height: boxH,
           fillColor: ctx.style.customCardColor || (isBrutal ? pal.canvasLight : ctx.dark ? pal.surfaceDark : pal.surface),
-          borderColor: isBrutal ? pal.borderStrong || pal.ink : ctx.dark ? pal.borderDark : pal.border,
-          borderWeight: isBrutal ? 2 : 0.75,
+          borderColor: isSoftMat
+            ? undefined
+            : isBrutal
+              ? pal.borderStrong || pal.ink
+              : ctx.dark
+                ? pal.borderDark
+                : pal.border,
+          borderWeight: isSoftMat ? undefined : isBrutal ? 2 : 0.75,
+        });
+      } else {
+        builder.addShape({
+          kind: "line",
+          id: builder.nextId("linechart-top-rule"),
+          left,
+          top,
+          width,
+          height: 1,
+          color: ctx.dark ? pal.borderDark : pal.borderStrong,
+          weight: 1,
         });
       }
 

@@ -403,6 +403,24 @@ describe("Icons, style-faithful decor SVGs, sharp brutalist geometry & contrast"
     const grTbl = grDeck.slides[2].shapes.find((s) => s.kind === "table");
     expect(edTbl && edTbl.kind === "table" ? edTbl.tableStyle?.minimalRules : undefined).toBe(true);
     expect(grTbl && grTbl.kind === "table" ? grTbl.tableStyle?.minimalRules : undefined).toBe(false);
+
+    // 5. Bold / dark / riso / retro themes must ALSO switch BarChart frame when surfaceMode="editorial-rules"
+    for (const pid of ["burn-the-chat", "risograph-zine", "classic-win95", "crt-terminal"]) {
+      const ed = layoutDeck(root, resolveStyleConfig({ presetId: pid, surfaceMode: "editorial-rules" }));
+      expect(ed.slides[1].shapes.some((s) => s.id.includes("barchart-card")), pid).toBe(false);
+      expect(ed.slides[1].shapes.some((s) => s.id.includes("barchart-top-rule")), pid).toBe(true);
+    }
+
+    // 6. All-dark themes (crt-terminal) must honor customCanvas & customInk on dark slides
+    const crtCustom = resolveStyleConfig({
+      presetId: "crt-terminal",
+      customCanvas: "#112233",
+      customInk: "#EEFFEE",
+      customCardColor: "#223344",
+    });
+    expect(crtCustom.palette.canvasDark).toBe("#112233");
+    expect(crtCustom.palette.inkOnDark).toBe("#EEFFEE");
+    expect(crtCustom.palette.surfaceDark).toBe("#223344");
   });
 
   it("captures direct user PowerPoint edits (font, title color, card fill, accent, background)", () => {

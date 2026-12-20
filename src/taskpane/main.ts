@@ -583,18 +583,19 @@ function renderStyleThumbGrid(): void {
 
 function getElementPresetList(el: PreviewElementId): { values: string[]; currentIdx: number; color: string } {
   const cfg = currentStyleConfig();
+  const isDark = cfg.coverMode === "all-dark";
   if (el === "title") {
     return {
       values: TYP_IDS.map((id) => TYPOGRAPHY_PAIRINGS[id].headingFont),
       currentIdx: Math.max(0, TYP_IDS.indexOf(cfg.typography.id)),
-      color: cfg.customTitleColor || cfg.palette.ink,
+      color: cfg.customTitleColor || (isDark ? cfg.palette.inkOnDark : cfg.palette.ink),
     };
   }
   if (el === "subtitle") {
     return {
       values: TYP_IDS.map((id) => TYPOGRAPHY_PAIRINGS[id].bodyFont),
       currentIdx: Math.max(0, TYP_IDS.indexOf(cfg.typography.id)),
-      color: cfg.palette.ink,
+      color: isDark ? cfg.palette.inkOnDark : cfg.palette.ink,
     };
   }
   if (el === "accent") {
@@ -608,7 +609,7 @@ function getElementPresetList(el: PreviewElementId): { values: string[]; current
     return {
       values: ERA_IDS.map((id) => STYLE_ERAS[id].name),
       currentIdx: Math.max(0, ERA_IDS.indexOf(cfg.eraId ?? "editorial")),
-      color: cfg.customCardColor || cfg.palette.surface,
+      color: cfg.customCardColor || (isDark ? cfg.palette.surfaceDark : cfg.palette.surface),
     };
   }
   if (el === "chart") {
@@ -625,7 +626,7 @@ function getElementPresetList(el: PreviewElementId): { values: string[]; current
       d === "compact" ? "Compact Margins" : d === "airy" ? "Airy Margins" : "Balanced Margins",
     ),
     currentIdx: Math.max(0, DENSITY_OPTS.indexOf(cfg.density)),
-    color: cfg.palette.canvasLight,
+    color: isDark ? cfg.palette.canvasDark : cfg.palette.canvasLight,
   };
 }
 
