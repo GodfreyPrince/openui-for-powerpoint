@@ -1815,7 +1815,7 @@ function renderNode(
             text: subtitle,
             fontSize: 16.5,
             fontFamily: bodyFont,
-            color: ctx.dark ? pal.mutedOnDark : pal.muted,
+            color: isBrutalCover ? pal.muted : ctx.dark ? pal.mutedOnDark : pal.muted,
           });
           curY += subH + 14;
         }
@@ -2050,6 +2050,7 @@ function renderNode(
       const isBrutal = isBrutalSurface(ctx);
       const isRiso = comp === "riso-overprint" && !isBrutal;
       const isGridBoxed =
+        ctx.style.eraId === "swiss" ||
         ctx.style.surfaceMode === "swiss-grid" ||
         comp === "swiss-rail" ||
         comp === "bauhaus-block" ||
@@ -2520,6 +2521,7 @@ function renderNode(
       const useFilledBand =
         isBrutal ||
         isRiso ||
+        ctx.style.eraId === "swiss" ||
         ctx.style.surfaceMode !== "editorial-rules" ||
         comp === "swiss-rail" ||
         comp === "bauhaus-block" ||
