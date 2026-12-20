@@ -389,7 +389,7 @@ const MCP_TOOLS = [
   {
     name: "ask_user_question",
     description:
-      "Asks a single narrowing Grill-Me question inside the PowerPoint task pane (with optional quick-pick choices) and waits for the user's answer before generating slides.",
+      "Asks a single narrowing Clarify-First question inside the PowerPoint task pane (with optional quick-pick choices) and waits for the user's answer before generating slides.",
     inputSchema: {
       type: "object",
       properties: {

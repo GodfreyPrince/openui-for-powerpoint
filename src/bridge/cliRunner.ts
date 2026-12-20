@@ -1495,16 +1495,45 @@ async function runOpenAiCompatibleStream(options: {
   const timer = timeoutMs > 0 ? setTimeout(() => controller.abort(), timeoutMs) : null;
 
   try {
-    const resp = await fetch(spec.url, {
-      method: "POST",
-      headers: spec.headers,
-      body: JSON.stringify(spec.body),
-      signal: controller.signal,
-    });
-
-    if (!resp.ok) {
-      const errText = (await resp.text()).slice(0, 320);
-      throw new Error(`API HTTP ${resp.status}: ${errText}`);
+    const maxRetries = 3;
+    let resp: Response | undefined;
+    for (let attempt = 0; attempt <= maxRetries; attempt++) {
+      resp = await fetch(spec.url, {
+        method: "POST",
+        headers: spec.headers,
+        body: JSON.stringify(spec.body),
+        signal: controller.signal,
+      });
+      if (resp.ok) break;
+      const retryable = resp.status === 429 || resp.status === 503;
+      if (!retryable || attempt >= maxRetries || controller.signal.aborted) {
+        const errText = (await resp.text()).slice(0, 320);
+        throw new Error(`API HTTP ${resp.status}: ${errText}`);
+      }
+      const retryAfterSec = Number(resp.headers.get("retry-after"));
+      const fallbackMs = [3000, 6000, 10000][attempt] ?? 10000;
+      const waitMs =
+        Number.isFinite(retryAfterSec) && retryAfterSec > 0
+          ? Math.min(20000, Math.round(retryAfterSec * 1000))
+          : fallbackMs;
+      options.onThoughtChunk?.(
+        `Provider returned HTTP ${resp.status} (rate limited) — retrying in ${Math.round(waitMs / 1000)}s (${attempt + 1}/${maxRetries})...`,
+      );
+      await new Promise<void>((resolve, reject) => {
+        const t = setTimeout(resolve, waitMs);
+        const onAbortWait = () => {
+          clearTimeout(t);
+          reject(Object.assign(new Error("Aborted"), { name: "AbortError" }));
+        };
+        if (controller.signal.aborted) {
+          onAbortWait();
+          return;
+        }
+        controller.signal.addEventListener("abort", onAbortWait, { once: true });
+      });
+    }
+    if (!resp || !resp.ok) {
+      throw new Error(`API HTTP ${resp?.status ?? 0}: Request failed.`);
     }
 
     const contentType = resp.headers.get("content-type") || "";

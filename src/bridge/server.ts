@@ -1644,9 +1644,10 @@ async function handleRequest(
             return;
           }
           emitProgress("error", true);
+          const errorPrefix = resolvedEngine === "api" ? "API error" : "CLI error";
           bridge.broadcastEvent({
             type: "agent_reply",
-            message: `CLI error (${engineLabel}): ${(err as Error).message}`,
+            message: `${errorPrefix} (${engineLabel}): ${(err as Error).message}`,
             toolName: resolvedEngine,
             timestamp: Date.now(),
           });

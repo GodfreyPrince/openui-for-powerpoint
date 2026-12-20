@@ -39,13 +39,15 @@ function saturation(hex: string): number {
 
 function detectComposition(text: string): CompositionStyle {
   const low = text.toLowerCase();
-  if (/brutalis|hard shadow|offset shadow|gumroad|burnthechat/.test(low)) return "brutalist-poster";
-  if (/riso|risograph|overprint|soy ink/.test(low)) return "riso-overprint";
-  if (/acid|cyber|y2k|neon|wireframe|rave/.test(low)) return "acid-wireframe";
-  if (/terminal|crt|phosphor|mainframe/.test(low)) return "crt-terminal";
-  if (/industrial|teenage engineering|hardware|braun/.test(low)) return "industrial-te";
-  if (/neo-tokyo|streetwear|hazard|signage/.test(low)) return "neo-tokyo";
-  if (/swiss|grid|asymmetric|international typographic/.test(low)) return "swiss-rail";
+  if (/\bbrutalis[mtic]*\b|\bhard shadow\b|\boffset shadow\b|\bgumroad\b|\bburnthechat\b/.test(low)) {
+    return "brutalist-poster";
+  }
+  if (/\briso\b|\brisograph\b|\boverprint\b|\bsoy ink\b/.test(low)) return "riso-overprint";
+  if (/\bacid\b|\bcyber\b|\by2k\b|\bneon\b|\bwireframe\b|\brave\b/.test(low)) return "acid-wireframe";
+  if (/\bterminal\b|\bcrt\b|\bphosphor\b|\bmainframe\b/.test(low)) return "crt-terminal";
+  if (/\bindustrial\b|\bteenage engineering\b|\bhardware\b|\bbraun\b/.test(low)) return "industrial-te";
+  if (/\bneo-tokyo\b|\bstreetwear\b|\bhazard\b|\bsignage\b/.test(low)) return "neo-tokyo";
+  if (/\bswiss\b|\binternational typographic\b|\bmodernist grid\b/.test(low)) return "swiss-rail";
   return "editorial-split";
 }
 
@@ -264,19 +266,12 @@ export function parseDesignMd(
     chartSeries: chartSeries.length >= 2 ? chartSeries : undefined,
   };
 
-  const voiceByCategory: Record<StyleCategory, string> = {
-    bold: "High-conviction, punchy copy: short dramatic claims, sharp contrasts, concrete proof, zero corporate filler.",
-    sketch: "Thoughtful visual storyteller: plain-spoken analogies, crisp mechanisms, whiteboard clarity.",
-    editorial: "Editorial feature voice: thoughtful thesis headlines, vivid specifics, measured pacing and breathing room.",
-    corporate: "Crisp strategic clarity: assertion-evidence headlines, exact metrics, scannable proof points.",
-  };
-
   const attrib = fm?.analyzedBy ? ` · via ${fm.analyzedBy}` : "";
   const preset: StylePreset = {
     id,
     name,
     tagline: `Imported DESIGN.md (${composition}, ${isDarkTheme ? "dark" : "light"}${attrib})`,
-    contentVoice: voiceByCategory[category],
+    contentVoice: "Content voice follows your prompt and Clarify-First brief.",
     category,
     paletteId: id,
     typographyId,
