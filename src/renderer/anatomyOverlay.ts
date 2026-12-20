@@ -363,16 +363,18 @@ export function buildAnatomyShapeSpecs(
     fillTransparency: 0.9,
   });
   shapes.push({
-    kind: "rect",
+    kind: "line",
     id: `${prefix}-ruler-line`,
-    left: stripW - 1,
+    left: stripW,
     top: 0,
-    width: 2,
+    width: 0.5,
     height: SLIDE_HEIGHT,
-    fillColor: undefined,
-    borderColor: "#E04819",
-    borderWeight: 1.5,
-    borderDash: true,
+    x1: stripW,
+    y1: 0,
+    x2: stripW,
+    y2: SLIDE_HEIGHT,
+    color: "#E04819",
+    weight: 1.5,
   });
 
   // 2. Highlight halo rectangle around the currently selected element (noFill -> clicks pass into text!)
@@ -457,7 +459,8 @@ export function buildAnatomyShapeSpecs(
 
     const svg = [
       `<svg xmlns="http://www.w3.org/2000/svg" width="${vbW}" height="${vbH}" viewBox="${minX} ${minY} ${vbW} ${vbH}">`,
-      `<path d="${pin.arrowPath}" fill="none" stroke="${strokeCol}" stroke-width="${isSelected ? 3.2 : 2.5}" stroke-linecap="round" stroke-opacity="0.95" />`,
+      `<path d="${pin.arrowPath}" fill="none" stroke="${isSelected ? "#140D0A" : "#FFFFFF"}" stroke-width="${isSelected ? 5.2 : 4.2}" stroke-linecap="round" stroke-opacity="0.55" />`,
+      `<path d="${pin.arrowPath}" fill="none" stroke="${strokeCol}" stroke-width="${isSelected ? 3.2 : 2.5}" stroke-linecap="round" stroke-opacity="0.98" />`,
       `<polygon points="${pin.arrowHeadPoints}" fill="${strokeCol}" />`,
       `<circle cx="${pin.tx}" cy="${pin.ty}" r="${isSelected ? 7.5 : 5.5}" fill="${strokeCol}" stroke="#FFFFFF" stroke-width="2.2" />`,
       `<rect x="${pin.pill.x + 2.5}" y="${pin.pill.y + 2.5}" width="${pin.pill.w}" height="${pin.pill.h}" rx="15" fill="#140D0A" fill-opacity="0.34" />`,
