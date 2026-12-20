@@ -693,7 +693,7 @@ async function pushPreviewSlidesToPowerPoint(cfg = currentStyleConfig()): Promis
     const slides = buildPreviewSlides(cfg);
     await renderer.renderPreparedLayout({ width: 960, height: 540, slides }, "", {
       trimAfter: true,
-      autoSelect: true,
+      autoSelect: false,
       clearAllExisting: true,
     });
     setStatus(`Updated PowerPoint with 4 sample slides (${cfg.presetId}).`);
@@ -784,7 +784,6 @@ async function previewAllStylesInPowerPoint(): Promise<void> {
       } catch {
         // Native PowerPoint sections are Windows COM-only; hopper pills work everywhere.
       }
-      await driver.selectSlide?.(0);
       hoppedStyles = [...sectionEntries];
       previewedStyleId = sectionEntries[0].id;
       activeHopIdx = 0;

@@ -300,9 +300,6 @@ export class StreamingDeckRenderer {
             }
           }
         }
-        if (options?.autoSelect === false) {
-          await this.driver.selectSlide?.(startOffset);
-        }
       }
 
       this.emitStatus(

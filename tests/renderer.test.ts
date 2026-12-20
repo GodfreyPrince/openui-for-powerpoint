@@ -169,5 +169,14 @@ describe("StreamingDeckRenderer with MockPowerPointDriver", () => {
     });
     expect(driver2.slides.length).toBe(8);
     expect(driver2.slides[0].backgroundColor).not.toBe(driver2.slides[4].backgroundColor);
+
+    // Incoming slides must NOT steal focus away from the slide the user is viewing
+    driver2.selectedSlideIndex = 2;
+    await renderer2.renderPreparedLayout({ width: 960, height: 540, slides: sA }, "", {
+      startSlideIndex: 8,
+      trimAfter: false,
+    });
+    expect(driver2.slides.length).toBe(12);
+    expect(driver2.selectedSlideIndex).toBe(2);
   });
 });

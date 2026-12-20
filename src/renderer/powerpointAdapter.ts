@@ -143,7 +143,7 @@ export class MockPowerPointDriver implements PowerPointDriver {
     existing.speakerNotes = [...speakerNotes];
     existing.tags = options?.tags ? { ...options.tags } : undefined;
     existing.renderCount += 1;
-    if (options?.autoSelect !== false) {
+    if (options?.autoSelect === true) {
       this.selectedSlideIndex = slideIndex;
     }
   }
@@ -619,6 +619,18 @@ export class OfficePowerPointDriver implements PowerPointDriver {
 
       if (slides.items.length >= count) return;
 
+      let keepSelectedIds: string[] = [];
+      if (slides.items.length > 0) {
+        try {
+          const sel = context.presentation.getSelectedSlides();
+          sel.load("items/id");
+          await context.sync();
+          keepSelectedIds = sel.items.map((s) => s.id);
+        } catch {
+          // Optional on older hosts
+        }
+      }
+
       if (this.blankLayoutCache === undefined) {
         const found = await findBlankLayout(context);
         this.blankLayoutCache = found
@@ -634,6 +646,15 @@ export class OfficePowerPointDriver implements PowerPointDriver {
         }
       }
       await context.sync();
+
+      if (keepSelectedIds.length > 0) {
+        try {
+          context.presentation.setSelectedSlides(keepSelectedIds);
+          await context.sync();
+        } catch {
+          // Optional on older hosts
+        }
+      }
     });
   }
 
@@ -651,6 +672,18 @@ export class OfficePowerPointDriver implements PowerPointDriver {
       slides.load("items/id");
       await context.sync();
 
+      let keepSelectedIds: string[] = [];
+      if (options?.autoSelect !== true && slides.items.length <= slideIndex && slides.items.length > 0) {
+        try {
+          const sel = context.presentation.getSelectedSlides();
+          sel.load("items/id");
+          await context.sync();
+          keepSelectedIds = sel.items.map((s) => s.id);
+        } catch {
+          // Optional on older hosts
+        }
+      }
+
       while (slides.items.length <= slideIndex) {
         if (this.blankLayoutCache) {
           slides.add(this.blankLayoutCache);
@@ -660,6 +693,15 @@ export class OfficePowerPointDriver implements PowerPointDriver {
         await context.sync();
         slides.load("items/id");
         await context.sync();
+      }
+
+      if (keepSelectedIds.length > 0) {
+        try {
+          context.presentation.setSelectedSlides(keepSelectedIds);
+          await context.sync();
+        } catch {
+          // Optional on older hosts
+        }
       }
 
       const slide = slides.items[slideIndex];
@@ -760,7 +802,7 @@ export class OfficePowerPointDriver implements PowerPointDriver {
         }
       }
 
-      if (options?.autoSelect !== false) {
+      if (options?.autoSelect === true) {
         try {
           context.presentation.setSelectedSlides([slide.id]);
         } catch {
