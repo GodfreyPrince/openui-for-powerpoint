@@ -465,51 +465,52 @@ function renderAnatomyOverlay(
     });
   }
 
-  const placedBoxes: Array<{ x: number; y: number; w: number; h: number }> = [];
-  const pillH = 26;
+  const pillH = 34;
+  const topSlots: PreviewElementId[] = ["accent", "title", "subtitle"];
+  const botSlots: PreviewElementId[] = ["margin", "surface", "chart"];
+  const shortLabels: Record<PreviewElementId, string> = {
+    accent: `Accent Bar · ${style.palette.accent}`,
+    title: `Title Text · ${style.typography.headingFont}`,
+    subtitle: `Subtitle & Body · ${style.typography.bodyFont}`,
+    margin: `Footer & Margin · ${spacing.marginX}pt`,
+    surface: `Surface Card`,
+    chart: tableShape ? `Data Table` : barShape ? `Data Chart` : `Chart & Table`,
+  };
+  const slotX = [16, Math.round(SLIDE_WIDTH / 2), SLIDE_WIDTH - 16];
   const elements: string[] = [];
 
   for (const pin of pins) {
     const isSelected = selectedElement === pin.elementId;
-    const pillW = Math.min(SLIDE_WIDTH - 28, Math.max(176, pin.label.length * 6.8 + 26));
+    const topIdx = topSlots.indexOf(pin.elementId);
+    const isTop = topIdx !== -1;
+    const slotIdx = isTop ? topIdx : Math.max(0, botSlots.indexOf(pin.elementId));
+    const displayLabel = shortLabels[pin.elementId] ?? pin.label;
+    const pillW = Math.min(300, Math.max(150, Math.round(displayLabel.length * 8.4 + 28)));
     const rawX =
-      pin.preferSide === "left"
-        ? Math.max(14, Math.min(pin.tx + 28, SLIDE_WIDTH - pillW - 14))
-        : Math.max(14, Math.min(pin.tx - pillW - 22, SLIDE_WIDTH - pillW - 14));
-    let pillY = Math.max(12, Math.min(pin.preferY, SLIDE_HEIGHT - pillH - 12));
+      slotIdx === 0
+        ? slotX[0]
+        : slotIdx === 1
+          ? Math.max(16, Math.round(slotX[1] - pillW / 2))
+          : slotX[2] - pillW;
+    const pillY = isTop ? 10 : SLIDE_HEIGHT - pillH - 10;
 
-    for (let attempt = 0; attempt < 12; attempt++) {
-      const collides = placedBoxes.some(
-        (b) =>
-          rawX < b.x + b.w + 8 &&
-          rawX + pillW + 8 > b.x &&
-          pillY < b.y + b.h + 8 &&
-          pillY + pillH + 8 > b.y,
-      );
-      if (!collides) break;
-      pillY =
-        pillY + pillH + 10 <= SLIDE_HEIGHT - pillH - 12
-          ? pillY + pillH + 10
-          : Math.max(12, pillY - pillH - 10);
-    }
-    placedBoxes.push({ x: rawX, y: pillY, w: pillW, h: pillH });
-
-    const anchorX = pin.preferSide === "left" ? rawX : rawX + pillW;
-    const anchorY = pillY + pillH / 2;
+    const anchorX = Math.round(rawX + pillW / 2);
+    const anchorY = isTop ? pillY + pillH : pillY;
     const strokeCol = isSelected ? "#FFC531" : "#E04819";
-    const pillBg = isSelected ? "#E04819" : "#181615";
-    const pillStroke = isSelected ? "#FFC531" : "#FAF8F5";
-    const pillText = isSelected ? "#FFFFFF" : "#FAF8F5";
-    const d = loopyArrowPath(anchorX, anchorY, pin.tx, pin.ty, pin.preferSide);
+    const pillBg = isSelected ? "#E04819" : "#140D0A";
+    const pillStroke = isSelected ? "#FFC531" : "#FFF3E1";
+    const pillText = isSelected ? "#FFFFFF" : "#FFF3E1";
+    const side: "left" | "right" = pin.tx >= anchorX ? "left" : "right";
+    const d = loopyArrowPath(anchorX, anchorY, pin.tx, pin.ty, side);
 
     elements.push(
       `<g class="anatomy-pin${isSelected ? " selected" : ""}" data-element="${pin.elementId}" data-tweak="${esc(pin.tweakPrompt)}" style="cursor:pointer">`,
       `<title>Click to select &amp; tune: ${esc(pin.label)}</title>`,
-      `<path d="${d}" fill="none" stroke="${strokeCol}" stroke-width="${isSelected ? 3 : 2.2}" stroke-linecap="round" marker-end="url(#el-arrow-${isSelected ? "sel" : "def"})" />`,
-      `<circle cx="${pin.tx}" cy="${pin.ty}" r="${isSelected ? 6.5 : 4.5}" fill="${strokeCol}" stroke="#FFFFFF" stroke-width="2" />`,
-      `<rect x="${rawX + 2}" y="${pillY + 2}" width="${pillW}" height="${pillH}" rx="13" fill="#181615" fill-opacity="0.28" />`,
-      `<rect x="${rawX}" y="${pillY}" width="${pillW}" height="${pillH}" rx="13" fill="${pillBg}" stroke="${pillStroke}" stroke-width="${isSelected ? 2.5 : 1.5}" />`,
-      `<text x="${rawX + 12}" y="${pillY + 17}" font-family="Segoe UI, system-ui, sans-serif" font-size="11" font-weight="700" fill="${pillText}">${esc(pin.label)}</text>`,
+      `<path d="${d}" fill="none" stroke="${strokeCol}" stroke-width="${isSelected ? 3.4 : 2.6}" stroke-linecap="round" stroke-opacity="0.92" marker-end="url(#el-arrow-${isSelected ? "sel" : "def"})" />`,
+      `<circle cx="${pin.tx}" cy="${pin.ty}" r="${isSelected ? 7.5 : 5.5}" fill="${strokeCol}" stroke="#FFFFFF" stroke-width="2.2" />`,
+      `<rect x="${rawX + 2.5}" y="${pillY + 2.5}" width="${pillW}" height="${pillH}" rx="17" fill="#140D0A" fill-opacity="0.34" />`,
+      `<rect x="${rawX}" y="${pillY}" width="${pillW}" height="${pillH}" rx="17" fill="${pillBg}" stroke="${pillStroke}" stroke-width="${isSelected ? 2.8 : 2}" />`,
+      `<text x="${rawX + pillW / 2}" y="${pillY + 22}" text-anchor="middle" font-family="Segoe UI, system-ui, sans-serif" font-size="14" font-weight="700" fill="${pillText}">${esc(displayLabel)}</text>`,
       `</g>`,
     );
   }

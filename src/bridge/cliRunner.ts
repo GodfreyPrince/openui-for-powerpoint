@@ -489,9 +489,25 @@ if (process.platform === "win32") {
 }
 
 function findCommandOnPath(cmd: string): Promise<string | null> {
+  const enriched = buildEnrichedPath();
+  const sep = process.platform === "win32" ? ";" : ":";
+  const exts = process.platform === "win32" ? [".cmd", ".exe", ".bat", ""] : [""];
+  for (const dir of enriched.split(sep)) {
+    if (!dir) continue;
+    for (const ext of exts) {
+      const candidate = path.join(dir, `${cmd}${ext}`);
+      try {
+        if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
+          return Promise.resolve(candidate);
+        }
+      } catch {
+        // ignore unreadable dir entries
+      }
+    }
+  }
   const tool = process.platform === "win32" ? "where.exe" : "which";
   return new Promise((resolve) => {
-    execFile(tool, [cmd], { env: { ...process.env, PATH: buildEnrichedPath() }, timeout: 2500 }, (err, stdout) => {
+    execFile(tool, [cmd], { env: { ...process.env, PATH: enriched }, timeout: 5000 }, (err, stdout) => {
       if (err) {
         resolve(null);
         return;
