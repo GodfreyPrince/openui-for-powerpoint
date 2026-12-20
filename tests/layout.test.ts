@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ANAZAO_BOARD_DECK } from "../src/demo/anazaoDeck.ts";
+import { SAMPLE_DECK } from "../src/demo/sampleDeck.ts";
 import {
   SLIDE_HEIGHT,
   SLIDE_WIDTH,
@@ -14,8 +14,8 @@ import { parseDeck } from "../src/parser/streamParser.ts";
 import { STYLE_PRESETS, resolveStyleConfig } from "../src/themes/designSystems.ts";
 
 describe("16:9 slide architectural layout engine", () => {
-  it("lays out all 5 Anazao slides within 960x540 bounds without watermarks, chevrons, or left-stripe slop", () => {
-    const parsed = parseDeck(ANAZAO_BOARD_DECK);
+  it("lays out all 5 sample slides within 960x540 bounds without watermarks, chevrons, or left-stripe slop", () => {
+    const parsed = parseDeck(SAMPLE_DECK);
     const deck = layoutDeck(parsed.root);
 
     expect(deck.width).toBe(SLIDE_WIDTH);
@@ -41,7 +41,7 @@ describe("16:9 slide architectural layout engine", () => {
   });
 
   it("arranges Slide 2 KPIs into an Asymmetric Hero Bento spread, Slide 4 into a 64/36 data-narrative split, and Slide 5 into a vertical roadmap spine", () => {
-    const parsed = parseDeck(ANAZAO_BOARD_DECK);
+    const parsed = parseDeck(SAMPLE_DECK);
     const deck = layoutDeck(parsed.root);
     const kpiSlide = deck.slides[1];
 
@@ -72,21 +72,21 @@ describe("16:9 slide architectural layout engine", () => {
   });
 
   it("emits native table, bar chart rects, timeline milestone nodes, and live interactive control for Button", () => {
-    const parsed = parseDeck(ANAZAO_BOARD_DECK);
+    const parsed = parseDeck(SAMPLE_DECK);
     const deck = layoutDeck(parsed.root);
 
     expect(deck.slides[2].shapes.some((s) => s.kind === "table")).toBe(true);
     expect(deck.slides[3].shapes.filter((s) => s.id.includes("bar-fill")).length).toBe(6);
     expect(deck.slides[4].shapes.filter((s) => s.id.includes("step-node-")).length).toBe(4);
     expect(deck.slides[4].interactiveControls.length).toBe(1);
-    expect(deck.slides[4].interactiveControls[0].label).toBe("Approve Q1 Compute Budget");
-    expect(deck.slides[4].speakerNotes.some((n) => n.includes("Approve Q1 Compute Budget"))).toBe(
+    expect(deck.slides[4].interactiveControls[0].label).toBe("Approve Q1 Store Rollout");
+    expect(deck.slides[4].speakerNotes.some((n) => n.includes("Approve Q1 Store Rollout"))).toBe(
       true,
     );
   });
 
   it("lays out all 18 distinct design philosophies cleanly within 16:9 bounds and varies geometry", () => {
-    const parsed = parseDeck(ANAZAO_BOARD_DECK);
+    const parsed = parseDeck(SAMPLE_DECK);
     expect(STYLE_PRESETS.length).toBe(24);
 
     for (const preset of STYLE_PRESETS) {
@@ -167,7 +167,7 @@ describe("16:9 slide architectural layout engine", () => {
   });
 
   it("builds 5-version and 10-version PowerPoint galleries and supports single approval + Mix & Match", () => {
-    const gallery5 = buildVersionGallery({ openui: ANAZAO_BOARD_DECK, versionCount: 5 });
+    const gallery5 = buildVersionGallery({ openui: SAMPLE_DECK, versionCount: 5 });
     expect(gallery5.versions.length).toBe(5);
     expect(gallery5.combinedSlides.length).toBe(25);
     const sections = buildSectionDescriptors(gallery5);
@@ -191,12 +191,12 @@ describe("16:9 slide architectural layout engine", () => {
     expect(mixed.slides[1].versionId).toBe(gallery5.versions[1].versionId);
     expect(mixed.slides[2].backgroundColor).toBe("#121316");
 
-    const gallery10 = buildVersionGallery({ openui: ANAZAO_BOARD_DECK, versionCount: 10 });
+    const gallery10 = buildVersionGallery({ openui: SAMPLE_DECK, versionCount: 10 });
     expect(gallery10.versions.length).toBe(10);
     expect(gallery10.combinedSlides.length).toBe(50);
 
     const gallery3 = buildVersionGallery({
-      openui: ANAZAO_BOARD_DECK,
+      openui: SAMPLE_DECK,
       styleIds: ["burn-the-chat", "teenage-engineering", "risograph-zine"],
     });
     expect(gallery3.versions.length).toBe(3);

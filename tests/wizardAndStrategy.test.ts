@@ -105,28 +105,28 @@ describe("Zero-friction 4-step studio, X-Ray spec, overrides & slide-by-slide st
         governingThesis: "Shift 60% of workloads locally to double gross margin.",
         scqa: {
           situation: "API inference spend grew 3x YoY.",
-          complication: "Gross margin compressed below 55%.",
-          question: "How do we restore 75%+ margin without slowing UX?",
-          answer: "Route routine steps to local quantized models.",
+          complication: "Regional shipping delays rose during peak season.",
+          question: "How do we lift on-time delivery without adding freight cost?",
+          answer: "Rebalance inventory across four regional hubs.",
         },
-        narrativeArc: "Cost crisis -> Tiered architecture -> Margin recovery",
+        narrativeArc: "Peak bottleneck -> Regional hubs -> On-time recovery",
         slides: [
           {
             index: 0,
             role: "Cover",
             theme: "dark",
             kicker: "THESIS",
-            assertionTitle: "Local routing restores 78% gross margin",
+            assertionTitle: "Northwind Co. lifts on-time delivery to 96.8%",
             analyticalAngle: "Lead with BLUF",
-            evidencePlan: "Key margin target and time horizon",
+            evidencePlan: "Key delivery target and time horizon",
             visualArchetype: "cover",
           },
           {
             index: 1,
-            role: "Economics",
+            role: "Performance",
             theme: "light",
             kicker: "PROOF",
-            assertionTitle: "Unit cost dropped 42% after tiering",
+            assertionTitle: "Quarterly revenue grew 14% after rebalancing",
             analyticalAngle: "Quantify shift",
             evidencePlan: "4-metric KPI bento",
             visualArchetype: "hero-bento-kpi",
@@ -149,7 +149,7 @@ describe("Zero-friction 4-step studio, X-Ray spec, overrides & slide-by-slide st
     const plan = parseMasterPlanJson(fenced, 2);
     expect(plan).not.toBeNull();
     expect(plan!.slides.length).toBe(2);
-    expect(plan!.scqa.complication).toContain("55%");
+    expect(plan!.scqa.complication).toContain("Regional shipping delays");
     expect(plan!.slides[1].visualArchetype).toBe("hero-bento-kpi");
   });
 
@@ -230,32 +230,32 @@ describe("Zero-friction 4-step studio, X-Ray spec, overrides & slide-by-slide st
   it("keeps dense 5-slide executive decks strictly at 5 slides with zero bottom overflow or footer collision across all 18 styles", () => {
     const denseDeck = [
       "root = Stack([s1, s2, s3, s4, s5])",
-      's1 = Stack([t1, c1], "vertical", "Cover", "dark", "STRATEGIC REVIEW")',
-      't1 = Title("Local tiered routing doubles gross margin while cutting P95 latency across every production squad", "Comprehensive Q4 2026 operational audit across 18 million live inference requests and four regional clusters")',
-      'c1 = Callout("Moving 61% of predictable classification, extraction, and formatting traffic off frontier APIs saved $4.2M annualized with zero measurable drop in human evaluation accuracy across six benchmarks.", "Governing Thesis", "warning")',
-      's2 = Stack([t2, kpis, kn], "vertical", "Unit Economics", "light", "MARGIN PROOF")',
-      't2 = Title("Blended inference cost collapsed 42% as local models absorbed routine volume", "October through December 2026 cohort")',
+      's1 = Stack([t1, c1], "vertical", "Cover", "dark", "QUARTERLY REVIEW")',
+      't1 = Title("Regional hub rebalancing lifts delivery reliability and retail margins", "Q4 review across four distribution hubs and 84 retail locations")',
+      'c1 = Callout("Moving fast-selling seasonal items closer to regional stores lifted on-time fulfillment to 96.8% while keeping freight cost flat year over year.", "Executive Summary", "warning")',
+      's2 = Stack([t2, kpis, kn], "vertical", "Metrics", "light", "PERFORMANCE")',
+      't2 = Title("Quarterly revenue climbed 14% as repeat wholesale orders accelerated across all regions", "October through December sample cohort")',
       'kpis = Stack([m1, m2, m3, m4], "horizontal")',
-      'm1 = Metric("Gross Margin", "78%", "+6.4pp QoQ", "up")',
-      'm2 = Metric("Unit Cost / 1K", "$0.42", "-42% vs Q3", "up")',
-      'm3 = Metric("P95 Latency", "390 ms", "-110 ms", "up")',
-      'm4 = Metric("Local Share", "61%", "+18pp QoQ", "up")',
-      'kn = Callout("Savings come directly from routing predictable prompts locally while keeping frontier capacity reserved for multi-step synthesis.", "Primary Driver", "success")',
-      's3 = Stack([t3, tbl, tn], "vertical", "Routing Tiers", "light", "ARCHITECTURE")',
-      't3 = Title("Three routing tiers match inference cost strictly to task complexity and SLA")',
-      'tbl = Table(["Tier", "Traffic Share", "Cost / 1K Calls", "Primary Use Cases"], [["Fast Local 8B", "41%", "$0.09", "JSON parsing, tagging, classification, schema checks"], ["Mid Quantized 32B", "20%", "$0.24", "Structured extraction, single-slide drafts, summaries"], ["Balanced Cloud", "28%", "$0.62", "Multi-document comparison, policy drafting, edits"], ["Frontier Reasoning", "11%", "$2.10", "Novel strategy synthesis, deep critique, edge cases"], ["Human Escalation", "<1%", "N/A", "Legal sign-off, external board commitments, pricing"]], "Source: Q4 production telemetry warehouse")',
-      'tn = Callout("Confidence-gated fallback automatically promotes uncertain local outputs within 120ms so users never see quality regressions.", "Quality Guardrail", "info")',
+      'm1 = Metric("Revenue", "$12.4M", "+14% YoY", "up")',
+      'm2 = Metric("Gross Margin", "46%", "+3.0pp YoY", "up")',
+      'm3 = Metric("On-Time Rate", "96.8%", "+2.4pp", "up")',
+      'm4 = Metric("Repeat Buyers", "64%", "+6pp YoY", "up")',
+      'kn = Callout("Gains came from stocking high-velocity staples regionally while consolidating slower specialty SKUs at the central hub.", "Primary Driver", "success")',
+      's3 = Stack([t3, tbl, tn], "vertical", "Regions", "light", "HUB BENCHMARKS")',
+      't3 = Title("Four regional distribution hubs hit delivery SLAs with distinct product mixes")',
+      'tbl = Table(["Hub", "Order Share", "Margin", "Primary Categories"], [["North Hub", "34%", "49%", "Apparel, footwear, winter essentials, accessories"], ["West Hub", "29%", "47%", "Outdoor gear, home goods, seasonal decor, tools"], ["Central Hub", "22%", "44%", "Wholesale replenishment, bulk staples, packaging"], ["East Hub", "15%", "43%", "Express direct orders, boutique displays, returns"], ["Overflow Depot", "<1%", "N/A", "Promotional peaks, clearance, disaster recovery"]], "Sample placeholder data — Northwind Co.")',
+      'tn = Callout("Cross-hub order splitting keeps delivery promises under two days during holiday demand peaks without air freight.", "Service Guardrail", "info")',
       's4 = Stack([t4, cards, cn], "vertical", "Trade-offs", "light", "RISK MATRIX")',
-      't4 = Title("Three operational risks demand explicit guardrails before full rollout")',
+      't4 = Title("Three operational risks demand clear guardrails ahead of spring expansion")',
       'cards = Stack([ca, cb, cc], "horizontal")',
-      'ca = Card("Drift Risk", "Silent model regressions on niche prompts require nightly shadow evaluation against frozen golden datasets.", [], false)',
-      'cb = Card("GPU Headroom", "Peak Monday traffic spikes saturate local nodes without burst autoscaling to cloud fallback tiers.", [], true)',
-      'cc = Card("Ops Overhead", "Maintaining three quantized checkpoints adds CI time unless automated via one unified eval harness.", [], false)',
-      'cn = Callout("Every risk maps to an automated gate owned by Platform Infra before GA cutover in February.", "Mitigation Gate", "warning")',
+      'ca = Card("Stockout Risk", "Faster regional turnover requires tighter weekly reorder triggers across top-selling seasonal SKUs.", [], false)',
+      'cb = Card("Dock Capacity", "Peak Monday deliveries strain loading bays without staggered carrier appointment windows.", [], true)',
+      'cc = Card("Staffing Balance", "Temporary seasonal hires need standardized packing checklists to preserve low damage rates.", [], false)',
+      'cn = Callout("Each risk maps to a monthly review owner in Operations before the Q1 Midwest hub launch.", "Mitigation Plan", "warning")',
       's5 = Stack([t5, steps, bullets], "vertical", "Execution", "light", "ROADMAP")',
-      't5 = Title("Five-milestone migration completes regional cutover within twelve weeks")',
-      'steps = Steps(["Shadow Eval Gate", "Canary 10% US-East", "Auto-Fallback SLA", "EMEA & APAC Rollout", "Decommission Legacy"])',
-      'bullets = List(["Platform Infra owns nightly golden-set regression alerts and latency SLO dashboards.", "Finance tracks realized per-1K savings against the $4.2M annualized margin target monthly.", "Product reviews escalated fallback prompts weekly to expand local router coverage safely.", "Security completes zero-retention audit for all regional quantized inference nodes."], true)',
+      't5 = Title("Five-milestone rollout brings the Midwest hub online within twelve weeks")',
+      'steps = Steps(["Inventory Audit", "Carrier Pilot", "Dock Scheduling", "Regional Hiring", "Full Launch"])',
+      'bullets = List(["Operations owns weekly reorder thresholds and hub-level on-time delivery scorecards.", "Finance tracks realized freight savings against the annual distribution margin plan monthly.", "Store teams review customer backorder reports weekly to tune local safety stock levels.", "Safety completes warehouse equipment and dock procedure sign-offs before opening day."], true)',
     ].join("\n");
 
     const parsed = parseDeck(denseDeck);

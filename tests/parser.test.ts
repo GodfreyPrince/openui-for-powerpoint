@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { ANAZAO_BOARD_DECK } from "../src/demo/anazaoDeck.ts";
+import { SAMPLE_DECK } from "../src/demo/sampleDeck.ts";
 import { createDeckStreamParser, getSystemPrompt, parseDeck } from "../src/parser/streamParser.ts";
 
 describe("OpenUI Lang PowerPoint parser", () => {
-  it("parses the full Anazao demo deck with zero validation errors", () => {
-    const result = parseDeck(ANAZAO_BOARD_DECK);
+  it("parses the full sample demo deck with zero validation errors", () => {
+    const result = parseDeck(SAMPLE_DECK);
     expect(result.meta.errors).toEqual([]);
     expect(result.meta.unresolved).toEqual([]);
     expect(result.meta.incomplete).toBe(false);
@@ -20,9 +20,9 @@ describe("OpenUI Lang PowerPoint parser", () => {
     const chunkSize = 24;
     let lastResult = streamParser.getResult();
 
-    for (let i = 0; i < ANAZAO_BOARD_DECK.length; i += chunkSize) {
-      const chunk = ANAZAO_BOARD_DECK.slice(i, i + chunkSize);
-      const isLast = i + chunkSize >= ANAZAO_BOARD_DECK.length;
+    for (let i = 0; i < SAMPLE_DECK.length; i += chunkSize) {
+      const chunk = SAMPLE_DECK.slice(i, i + chunkSize);
+      const isLast = i + chunkSize >= SAMPLE_DECK.length;
       lastResult = streamParser.push(chunk, isLast);
       expect(lastResult).toBeDefined();
     }

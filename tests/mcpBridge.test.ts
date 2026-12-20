@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BridgeController, type BridgeEvent } from "../src/bridge/mcpHandler.ts";
-import { ANAZAO_BOARD_DECK } from "../src/demo/anazaoDeck.ts";
+import { SAMPLE_DECK } from "../src/demo/sampleDeck.ts";
 
 describe("MCP BridgeController", () => {
   it("handles initialize, sets agentConnected, and lists all 16 MCP tools", async () => {
@@ -235,7 +235,7 @@ describe("MCP BridgeController", () => {
       method: "tools/call",
       params: {
         name: "render_versions",
-        arguments: { openui: ANAZAO_BOARD_DECK, versionCount: 5 },
+        arguments: { openui: SAMPLE_DECK, versionCount: 5 },
       },
     });
     const verPayload = JSON.parse(

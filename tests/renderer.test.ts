@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ANAZAO_BOARD_DECK } from "../src/demo/anazaoDeck.ts";
+import { SAMPLE_DECK } from "../src/demo/sampleDeck.ts";
 import { buildVersionGallery, composeApprovedDeck } from "../src/layout/versionGallery.ts";
 import { StreamingDeckRenderer } from "../src/renderer/deckRenderer.ts";
 import { MockPowerPointDriver } from "../src/renderer/powerpointAdapter.ts";
@@ -43,14 +43,14 @@ describe("StreamingDeckRenderer with MockPowerPointDriver", () => {
     expect(latestSlides).toBe(2);
   });
 
-  it("renders the entire Anazao demo deck via streaming chunks", async () => {
+  it("renders the entire sample demo deck via streaming chunks", async () => {
     const driver = new MockPowerPointDriver();
     const renderer = new StreamingDeckRenderer({ driver, throttleMs: 0 });
 
     const chunkSize = 90;
-    for (let i = 0; i < ANAZAO_BOARD_DECK.length; i += chunkSize) {
-      const chunk = ANAZAO_BOARD_DECK.slice(i, i + chunkSize);
-      const isLast = i + chunkSize >= ANAZAO_BOARD_DECK.length;
+    for (let i = 0; i < SAMPLE_DECK.length; i += chunkSize) {
+      const chunk = SAMPLE_DECK.slice(i, i + chunkSize);
+      const isLast = i + chunkSize >= SAMPLE_DECK.length;
       renderer.pushChunk(chunk, isLast);
     }
 
@@ -67,11 +67,11 @@ describe("StreamingDeckRenderer with MockPowerPointDriver", () => {
   it("renders a 5-version gallery and prunes unapproved slides cleanly when a version is approved", async () => {
     const driver = new MockPowerPointDriver();
     const renderer = new StreamingDeckRenderer({ driver, throttleMs: 0 });
-    const gallery = buildVersionGallery({ openui: ANAZAO_BOARD_DECK, versionCount: 5 });
+    const gallery = buildVersionGallery({ openui: SAMPLE_DECK, versionCount: 5 });
 
     await renderer.renderPreparedLayout(
       { width: 960, height: 540, slides: gallery.combinedSlides },
-      ANAZAO_BOARD_DECK,
+      SAMPLE_DECK,
       { autoSelect: false },
     );
     expect(driver.slides.length).toBe(25);
@@ -80,7 +80,7 @@ describe("StreamingDeckRenderer with MockPowerPointDriver", () => {
     const approved = composeApprovedDeck(gallery, {
       versionId: gallery.versions[1].versionId,
     });
-    await renderer.renderPreparedLayout(approved, ANAZAO_BOARD_DECK, { autoSelect: false });
+    await renderer.renderPreparedLayout(approved, SAMPLE_DECK, { autoSelect: false });
     expect(driver.slides.length).toBe(5);
     expect(driver.selectedSlideIndex).toBe(0);
   });
@@ -89,7 +89,7 @@ describe("StreamingDeckRenderer with MockPowerPointDriver", () => {
     const driver = new MockPowerPointDriver();
     const renderer = new StreamingDeckRenderer({ driver, throttleMs: 0 });
 
-    renderer.setSource(ANAZAO_BOARD_DECK, true);
+    renderer.setSource(SAMPLE_DECK, true);
     await renderer.flush();
     expect(driver.slides.length).toBe(5);
 
@@ -97,8 +97,8 @@ describe("StreamingDeckRenderer with MockPowerPointDriver", () => {
     expect(snap.slideCount).toBe(5);
     const titleShape = snap.slides[1].shapes.find((s) => s.id.includes("title"));
     const tableShape = snap.slides[2].shapes.find((s) => s.type === "table");
-    expect(titleShape?.text).toContain("Core Financial");
-    expect(tableShape?.tableValues?.[0]?.[0]).toBe("Tier / Model");
+    expect(titleShape?.text).toContain("Quarterly Performance");
+    expect(tableShape?.tableValues?.[0]?.[0]).toBe("Region");
 
     const editRes = await renderer.applySlideEdits(2, [
       { op: "update_table_cell", shapeId: tableShape!.id, row: 1, col: 2, text: "96.5%" },
