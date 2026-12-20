@@ -332,6 +332,9 @@ export function buildStylePromptSentence(
     customAccent?: string;
     customTitleColor?: string;
     customCardColor?: string;
+    customHeadingFont?: string;
+    customBodyFont?: string;
+    customMonoFont?: string;
   },
 ): string {
   const preset = findPreset(style.presetId);
@@ -359,9 +362,12 @@ export function buildStylePromptSentence(
   if (overrides?.customTitleColor) customParts.push(`title color ${overrides.customTitleColor}`);
   if (overrides?.customCardColor) customParts.push(`card fill ${overrides.customCardColor}`);
   if (overrides?.customAccent) customParts.push(`accent ${overrides.customAccent}`);
-  const customSuffix = customParts.length > 0 ? `, custom colors: ${customParts.join(", ")}` : "";
+  if (overrides?.customHeadingFont) customParts.push(`heading font "${overrides.customHeadingFont}"`);
+  if (overrides?.customBodyFont) customParts.push(`body font "${overrides.customBodyFont}"`);
+  if (overrides?.customMonoFont) customParts.push(`mono font "${overrides.customMonoFont}"`);
+  const customSuffix = customParts.length > 0 ? `, custom overrides: ${customParts.join(", ")}` : "";
 
-  return `Visual style: "${preset.name}" (${era.name} era, ${polarity}) — palette "${style.palette.name}" (canvas ${style.palette.canvasLight}, ink ${style.palette.ink}, accent ${style.palette.accent}), fonts ${style.typography.headingFont} headings + ${style.typography.bodyFont} body, ${surfaceText}, ${style.density} whitespace (${spacing.marginX}pt margins)${markText}${customSuffix}.`;
+  return `Visual style: "${preset.name}" (${era.name} era, ${polarity}) — palette "${style.palette.name}" (canvas ${style.palette.canvasLight}, surface ${style.palette.surface}, ink ${style.palette.ink}, accent ${style.palette.accent}), fonts ${style.typography.headingFont} headings + ${style.typography.bodyFont} body (${style.typography.monoFont} mono), ${surfaceText}, ${style.density} whitespace (${spacing.marginX}pt margins)${markText}${customSuffix}.`;
 }
 
 let cachedPreviewRoot: ReturnType<typeof parseDeck>["root"] | null = null;

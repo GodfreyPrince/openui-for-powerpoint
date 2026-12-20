@@ -187,6 +187,28 @@ function brutalCornerRadius(style: DeckStyleConfig): number | undefined {
   return era.cornerRadiusPt >= 4 ? era.cornerRadiusPt : undefined;
 }
 
+function titleTextColor(ctx: SlideRenderCtx, fallback: string): string {
+  return ctx.style.customTitleColor || fallback;
+}
+
+function isBrutalSurface(ctx: SlideRenderCtx): boolean {
+  const eraId = resolveEra(ctx.style).id;
+  if (eraId === "brutalist-sharp" || eraId === "brutalist-rounded") return true;
+  if (
+    eraId === "sketchbook" ||
+    eraId === "editorial" ||
+    eraId === "luxury" ||
+    eraId === "classic-win" ||
+    eraId === "early-mac" ||
+    eraId === "blueprint" ||
+    eraId === "swiss" ||
+    eraId === "terminal"
+  ) {
+    return false;
+  }
+  return ctx.style.composition === "brutalist-poster" || ctx.style.composition === "gumroad-pop";
+}
+
 export interface InteractiveControlSpec {
   id: string;
   statementId?: string;
@@ -742,7 +764,7 @@ class SlideBuilder {
             top: 68,
             width: 882,
             height: 404,
-            fillColor: "#140D0A",
+            fillColor: pal.borderStrong || pal.ink || "#140D0A",
           });
           this.shapes.push({
             kind: boxKind,
@@ -752,8 +774,8 @@ class SlideBuilder {
             top: 62,
             width: 882,
             height: 404,
-            fillColor: pal.canvasLight || "#FFF3E1",
-            borderColor: "#140D0A",
+            fillColor: this.style.customCardColor || pal.canvasLight || "#FFF3E1",
+            borderColor: pal.borderStrong || pal.ink || "#140D0A",
             borderWeight: 2.5,
           });
           this.shapes.push({
@@ -763,12 +785,12 @@ class SlideBuilder {
             top: 62,
             width: 882,
             height: 28,
-            fillColor: "#140D0A",
+            fillColor: pal.borderStrong || pal.ink || "#140D0A",
           });
           const dots: Array<[number, string]> = [
-            [860, "#FF4D1C"],
-            [876, "#FFC531"],
-            [892, "#5B4A42"],
+            [860, pal.accentBright || pal.accent],
+            [876, pal.accent],
+            [892, pal.muted],
           ];
           dots.forEach(([dx, color], idx) => {
             this.shapes.push({
@@ -790,7 +812,7 @@ class SlideBuilder {
             top: 0,
             width: SLIDE_WIDTH,
             height: isSlideZero ? 14 : 6,
-            fillColor: "#140D0A",
+            fillColor: pal.borderStrong || pal.ink || "#140D0A",
           });
           this.shapes.push({
             kind: "rect",
@@ -799,13 +821,13 @@ class SlideBuilder {
             top: 0,
             width: isSlideZero ? 160 : 120,
             height: isSlideZero ? 14 : 6,
-            fillColor: pal.accent || "#FFC531",
+            fillColor: pal.accent,
           });
           if (isSlideZero) {
             const dots: Array<[number, string]> = [
-              [SLIDE_WIDTH - 56, "#FF4D1C"],
-              [SLIDE_WIDTH - 42, "#FFC531"],
-              [SLIDE_WIDTH - 28, "#8A7A70"],
+              [SLIDE_WIDTH - 56, pal.accentBright || pal.accent],
+              [SLIDE_WIDTH - 42, pal.accent],
+              [SLIDE_WIDTH - 28, pal.muted],
             ];
             dots.forEach(([dx, color], idx) => {
               this.shapes.push({
@@ -825,7 +847,7 @@ class SlideBuilder {
               top: SLIDE_HEIGHT - 5,
               width: SLIDE_WIDTH,
               height: 5,
-              fillColor: pal.accentBright || "#E2241B",
+              fillColor: pal.accentBright || pal.accent,
             });
           } else {
             this.shapes.push({
@@ -835,8 +857,8 @@ class SlideBuilder {
               top: 12,
               width: 14,
               height: 14,
-              fillColor: pal.accent || "#FFC531",
-              borderColor: "#140D0A",
+              fillColor: pal.accent,
+              borderColor: pal.borderStrong || pal.ink || "#140D0A",
               borderWeight: 1,
             });
           }
@@ -921,7 +943,7 @@ class SlideBuilder {
             top: 34,
             width: 210,
             height: 260,
-            fillColor: "#0078BF",
+            fillColor: pal.accentBright || pal.accent,
             fillTransparency: 0.28,
           });
           this.shapes.push({
@@ -931,7 +953,7 @@ class SlideBuilder {
             top: 180,
             width: 220,
             height: 220,
-            fillColor: "#FF48B0",
+            fillColor: pal.accent,
             fillTransparency: 0.34,
           });
           this.shapes.push({
@@ -941,7 +963,7 @@ class SlideBuilder {
             top: 392,
             width: 340,
             height: 54,
-            fillColor: "#FFE800",
+            fillColor: pal.chartSeries?.[2] || pal.accentSoft || pal.accent,
             fillTransparency: 0.32,
           });
         } else {
@@ -952,7 +974,7 @@ class SlideBuilder {
             top: 16,
             width: 180,
             height: 5,
-            fillColor: "#FF48B0",
+            fillColor: pal.accent,
             fillTransparency: 0.25,
           });
           this.shapes.push({
@@ -962,7 +984,7 @@ class SlideBuilder {
             top: 18,
             width: contentW - 168,
             height: 3,
-            fillColor: "#0078BF",
+            fillColor: pal.accentBright || pal.accent,
             fillTransparency: 0.25,
           });
         }
@@ -1559,109 +1581,77 @@ function buildTableStyle(
   style: DeckStyleConfig,
   dark: boolean,
 ): TableStyleSpec {
-  const tablePresets: Partial<Record<DeckStyleConfig["composition"], TableStyleSpec>> = {
-    "brutalist-poster": {
-      minimalRules: false,
-      headerBg: "#140D0A",
-      headerFg: "#FFC531",
-      bodyBg: "#FFF3E1",
-      stripeBg: "#F6E2C3",
-      bodyFg: "#140D0A",
-      borderColor: "#140D0A",
-      strongBorderColor: "#140D0A",
-      fontFamily: style.typography.bodyFont,
-    },
-    "industrial-te": {
-      minimalRules: false,
-      headerBg: "#111111",
-      headerFg: "#FF5500",
-      bodyBg: "#EAE8E3",
-      stripeBg: "#DFDDD7",
-      bodyFg: "#111111",
-      borderColor: "#111111",
-      strongBorderColor: "#111111",
-      fontFamily: style.typography.monoFont,
-    },
-    "riso-overprint": {
-      minimalRules: false,
-      headerBg: "#1D1B4B",
-      headerFg: "#FFE800",
-      bodyBg: "#FAF4E8",
-      stripeBg: "#F3E9D6",
-      bodyFg: "#1D1B4B",
-      borderColor: "#1D1B4B",
-      strongBorderColor: "#FF48B0",
-      fontFamily: style.typography.bodyFont,
-    },
-    "acid-wireframe": {
-      minimalRules: false,
-      headerBg: "#CCFF00",
-      headerFg: "#070709",
-      bodyBg: "#121218",
-      stripeBg: "#1B1B24",
-      bodyFg: "#F4F4F6",
-      borderColor: "#393948",
-      strongBorderColor: "#CCFF00",
-      fontFamily: style.typography.monoFont,
-    },
-    "gumroad-pop": {
-      minimalRules: false,
-      headerBg: "#000000",
-      headerFg: "#FF90E8",
-      bodyBg: "#FFFFFF",
-      stripeBg: "#FFF3BF",
-      bodyFg: "#000000",
-      borderColor: "#000000",
-      strongBorderColor: "#000000",
-      fontFamily: style.typography.bodyFont,
-    },
-    "neo-tokyo": {
-      minimalRules: false,
-      headerBg: "#141414",
-      headerFg: "#FFE600",
-      bodyBg: "#E6E5DF",
-      stripeBg: "#DBD9D1",
-      bodyFg: "#141414",
-      borderColor: "#141414",
-      strongBorderColor: "#141414",
-      fontFamily: style.typography.monoFont,
-    },
-    "crt-terminal": {
-      minimalRules: false,
-      headerBg: "#FFB000",
-      headerFg: "#0B0E0C",
-      bodyBg: "#121814",
-      stripeBg: "#1A241E",
-      bodyFg: "#FFB000",
-      borderColor: "#3D2E10",
-      strongBorderColor: "#FFB000",
-      fontFamily: style.typography.monoFont,
-    },
-    "swiss-punk": {
-      minimalRules: false,
-      headerBg: "#0A0A0A",
-      headerFg: "#FF1E00",
-      bodyBg: "#FFFFFF",
-      stripeBg: "#F2F2F2",
-      bodyFg: "#0A0A0A",
-      borderColor: "#0A0A0A",
-      strongBorderColor: "#0A0A0A",
-      fontFamily: style.typography.bodyFont,
-    },
-  };
-  const custom = tablePresets[style.composition];
-  if (custom) return custom;
-  const minimal = style.composition !== "blueprint-draft";
+  const minimal = style.surfaceMode === "editorial-rules";
+  const softTonal = style.surfaceMode === "soft-tonal";
+  const comp = style.composition;
+  const isBoldTable =
+    comp === "brutalist-poster" ||
+    comp === "gumroad-pop" ||
+    comp === "industrial-te" ||
+    comp === "riso-overprint" ||
+    comp === "acid-wireframe" ||
+    comp === "neo-tokyo" ||
+    comp === "crt-terminal" ||
+    comp === "swiss-punk" ||
+    comp === "blueprint-draft";
+  const fontFamily =
+    comp === "industrial-te" || comp === "acid-wireframe" || comp === "neo-tokyo" || comp === "crt-terminal"
+      ? style.typography.monoFont
+      : style.typography.bodyFont;
+
+  if (minimal) {
+    return {
+      minimalRules: true,
+      headerBg: dark ? pal.surfaceDark : pal.canvasLight,
+      headerFg: dark ? pal.mutedOnDark : pal.muted,
+      bodyBg: dark ? pal.canvasDark : pal.canvasLight,
+      stripeBg: dark ? pal.surfaceDark : pal.surface,
+      bodyFg: dark ? pal.inkOnDark : pal.ink,
+      borderColor: dark ? pal.borderDark : pal.border,
+      strongBorderColor: dark ? pal.accentBright : pal.borderStrong,
+      fontFamily,
+    };
+  }
+
+  if (softTonal && !isBoldTable) {
+    return {
+      minimalRules: true,
+      headerBg: dark ? pal.surfaceDark : pal.surfaceAlt,
+      headerFg: dark ? pal.inkOnDark : pal.ink,
+      bodyBg: dark ? pal.canvasDark : pal.canvasLight,
+      stripeBg: dark ? pal.surfaceDark : pal.surface,
+      bodyFg: dark ? pal.inkOnDark : pal.ink,
+      borderColor: dark ? pal.borderDark : pal.border,
+      strongBorderColor: dark ? pal.accentBright : pal.accent,
+      fontFamily,
+    };
+  }
+
+  const headerBg =
+    comp === "acid-wireframe" || comp === "crt-terminal"
+      ? pal.accent
+      : dark
+        ? pal.surfaceDark
+        : pal.ink;
+  const headerFg =
+    comp === "acid-wireframe" || comp === "crt-terminal"
+      ? readableAccentOn(pal.canvasDark, pal.accent, "#0B0E0C", 4.5, "#FFFFFF")
+      : readableAccentOn(pal.accentBright, headerBg, pal.inkOnDark, 3.8, "#FFFFFF");
+  const bodyBg = style.customCardColor || (dark ? pal.surfaceDark : pal.canvasLight);
+  const stripeBg = dark ? pal.canvasDark : pal.surface;
   return {
-    minimalRules: minimal,
-    headerBg: dark ? pal.surfaceDark : minimal ? pal.canvasLight : pal.ink,
-    headerFg: dark ? pal.mutedOnDark : minimal ? pal.muted : "#FFFFFF",
-    bodyBg: dark ? pal.canvasDark : pal.canvasLight,
-    stripeBg: dark ? pal.surfaceDark : pal.surface,
+    minimalRules: false,
+    headerBg,
+    headerFg,
+    bodyBg,
+    stripeBg,
     bodyFg: dark ? pal.inkOnDark : pal.ink,
-    borderColor: dark ? pal.borderDark : pal.border,
-    strongBorderColor: dark ? pal.accent : pal.borderStrong,
-    fontFamily: style.typography.bodyFont,
+    borderColor: dark ? pal.borderDark : pal.borderStrong,
+    strongBorderColor:
+      comp === "riso-overprint" || comp === "acid-wireframe" || comp === "crt-terminal"
+        ? pal.accent
+        : pal.borderStrong,
+    fontFamily,
   };
 }
 
@@ -1701,9 +1691,12 @@ function renderNode(
                 : Math.min(width, SLIDE_WIDTH - ctx.marginX * 2 - 40);
 
         const kickerText = (ctx.kicker || "BRIEFING").toUpperCase();
-        const isBrutalCover = comp === "brutalist-poster" || comp === "gumroad-pop";
-        const isGumroadCover = comp === "gumroad-pop";
-        const accentCol = isBrutalCover ? "#140D0A" : ctx.dark ? pal.accentBright : pal.accent;
+        const isBrutalCover = isBrutalSurface(ctx);
+        const accentCol = isBrutalCover
+          ? readableAccentOn(pal.ink, pal.accent, "#140D0A", 4.2, "#FFFFFF")
+          : ctx.dark
+            ? pal.accentBright
+            : pal.accent;
 
         if (isBrutalCover) {
           const pillW = Math.min(280, Math.max(120, kickerText.length * 8 + 26));
@@ -1715,8 +1708,8 @@ function renderNode(
             top: top - 2,
             width: pillW,
             height: 22,
-            fillColor: isGumroadCover ? "#FF90E8" : "#FFC531",
-            borderColor: "#140D0A",
+            fillColor: pal.accent,
+            borderColor: pal.borderStrong,
             borderWeight: 1.75,
           });
         } else if (comp !== "swiss-rail" && comp !== "japanese-ma") {
@@ -1764,6 +1757,27 @@ function renderNode(
               ? 48
               : 46;
         const titleH = estimateTextHeight(text, usableW, titleSize, 8);
+        const coverMark = ctx.style.emphasisMark;
+        if (coverMark && coverMark !== "none") {
+          const cMarkW = Math.min(usableW * 0.78, Math.max(140, text.length * (titleSize * 0.52)));
+          const cMarkSvg = buildStandaloneRoughEmphasisSvg(
+            coverMark,
+            cMarkW,
+            coverMark === "highlight" ? Math.round(titleSize * 0.78) : 12,
+            ctx.dark ? pal.accentBright : pal.accent,
+            `${ctx.style.presetId}-cover-${builder.slideIndex}`,
+          );
+          builder.addShape({
+            kind: "svg",
+            id: builder.nextId("title-emphasis"),
+            left: usableLeft - 10,
+            top: coverMark === "highlight" ? curY - 4 : curY + titleH - 18,
+            width: cMarkW + 24,
+            height: coverMark === "highlight" ? Math.round(titleSize * 1.25) : 32,
+            svg: cMarkSvg,
+            layer: "back",
+          });
+        }
         builder.addShape({
           kind: "textbox",
           id: builder.nextId("title"),
@@ -1775,7 +1789,7 @@ function renderNode(
           fontSize: titleSize,
           fontFamily: headingFont,
           bold: boldHeadings,
-          color: isBrutalCover ? "#140D0A" : ctx.dark ? pal.inkOnDark : pal.ink,
+          color: titleTextColor(ctx, isBrutalCover ? pal.ink : ctx.dark ? pal.inkOnDark : pal.ink),
         });
         curY += titleH + 8;
 
@@ -1788,7 +1802,7 @@ function renderNode(
             top: curY,
             width: isBrutalCover ? 72 : 48,
             height: 1,
-            color: isBrutalCover ? "#FF4D1C" : accentCol,
+            color: isBrutalCover ? pal.accentBright || pal.accent : accentCol,
             weight: isBrutalCover ? 2.5 : 1.5,
           });
           builder.addShape({
@@ -1801,7 +1815,7 @@ function renderNode(
             text: subtitle,
             fontSize: 16.5,
             fontFamily: bodyFont,
-            color: isBrutalCover ? "#5B4A42" : ctx.dark ? pal.mutedOnDark : pal.muted,
+            color: ctx.dark ? pal.mutedOnDark : pal.muted,
           });
           curY += subH + 14;
         }
@@ -1845,13 +1859,8 @@ function renderNode(
 
         let curY = top + 18;
         const titleH = estimateTextHeight(text, width, 28, 4);
-        const era = resolveEra(ctx.style);
         const markType = ctx.style.emphasisMark;
-        if (
-          markType &&
-          markType !== "none" &&
-          (era.sketchRoughness > 0 || comp === "brutalist-poster" || comp === "gumroad-pop")
-        ) {
+        if (markType && markType !== "none") {
           const markW = Math.min(width * 0.78, Math.max(120, text.length * 16.5));
           const markSvg = buildStandaloneRoughEmphasisSvg(
             markType,
@@ -1882,7 +1891,7 @@ function renderNode(
           fontSize: 28,
           fontFamily: headingFont,
           bold: boldHeadings,
-          color: ctx.dark ? pal.inkOnDark : pal.ink,
+          color: titleTextColor(ctx, ctx.dark ? pal.inkOnDark : pal.ink),
         });
         curY += titleH + 2;
 
@@ -2038,9 +2047,10 @@ function renderNode(
       const valFontSize =
         value.length > 11 ? 20 : value.length > 8 ? 25 : value.length > 5 ? 30 : 35;
 
-      const isBrutal = comp === "brutalist-poster" || comp === "gumroad-pop";
-      const isRiso = comp === "riso-overprint";
+      const isBrutal = isBrutalSurface(ctx);
+      const isRiso = comp === "riso-overprint" && !isBrutal;
       const isGridBoxed =
+        ctx.style.surfaceMode === "swiss-grid" ||
         comp === "swiss-rail" ||
         comp === "bauhaus-block" ||
         comp === "blueprint-draft" ||
@@ -2049,12 +2059,18 @@ function renderNode(
         comp === "acid-wireframe" ||
         comp === "crt-terminal" ||
         comp === "swiss-punk";
-      const isTonalPad = comp === "atelier-warm";
+      const isTonalPad = ctx.style.surfaceMode === "soft-tonal" || comp === "atelier-warm";
 
       if (isRiso) {
         const height = forcedHeight ?? (width < 320 ? 114 : 124);
         const fgW = Math.max(20, width - 5);
         const fgH = Math.max(20, height - 4);
+        const risoFill = ctx.style.customCardColor || pal.canvasLight;
+        const risoBorder = pal.borderStrong || pal.ink;
+        const risoFg = readableAccentOn(pal.ink, risoFill, "#140D0A", 4.0, "#FFFFFF");
+        const risoPlate = trend === "up" ? pal.accent : pal.chartSeries?.[2] || pal.accentBright || pal.accent;
+        const risoLabelCol = readableAccentOn(pal.accentBright || pal.accent, risoFill, risoFg, 3.6);
+        const risoDeltaCol = trend === "up" ? readableAccentOn(pal.accent, risoFill, risoFg, 3.6) : risoFg;
         builder.addShape({
           kind: "rect",
           id: builder.nextId("metric-overprint"),
@@ -2062,7 +2078,7 @@ function renderNode(
           top: top + 4,
           width: fgW,
           height: fgH,
-          fillColor: trend === "up" ? "#FF48B0" : "#FFE800",
+          fillColor: risoPlate,
           fillTransparency: 0.4,
         });
         builder.addShape({
@@ -2072,11 +2088,11 @@ function renderNode(
           top,
           width: fgW,
           height: fgH,
-          fillColor: "#FAF4E8",
-          borderColor: "#1D1B4B",
+          fillColor: risoFill,
+          borderColor: risoBorder,
           borderWeight: 1.5,
         });
-        const risoIcon = buildIconSvg(asString(p.icon) || undefined, "#1D1B4B", 20, {
+        const risoIcon = buildIconSvg(asString(p.icon) || undefined, risoFg, 20, {
           fallbackText: label,
           kind: "metric",
           trend: trend === "up" || trend === "down" ? trend : "neutral",
@@ -2105,7 +2121,7 @@ function renderNode(
           fontSize: 9.5,
           fontFamily: monoFont,
           bold: true,
-          color: "#0078BF",
+          color: risoLabelCol,
         });
         builder.addShape({
           kind: "textbox",
@@ -2118,7 +2134,7 @@ function renderNode(
           fontSize: valFontSize,
           fontFamily: headingFont,
           bold: boldHeadings,
-          color: "#1D1B4B",
+          color: titleTextColor(ctx, risoFg),
         });
         if (delta) {
           builder.addShape({
@@ -2132,7 +2148,7 @@ function renderNode(
             fontSize: 11.5,
             fontFamily: monoFont,
             bold: true,
-            color: trend === "up" ? "#FF48B0" : "#1D1B4B",
+            color: risoDeltaCol,
           });
         }
         return height;
@@ -2145,13 +2161,13 @@ function renderNode(
         const height = forcedHeight ?? (width < 320 ? 114 : 124);
         const fgW = Math.max(20, width - 4);
         const fgH = Math.max(20, height - 4);
-        const cardFill = isGum
-          ? trend === "up"
-            ? "#FF90E8"
-            : "#FFFFFF"
-          : trend === "up"
+        const cardFill =
+          ctx.style.customCardColor ||
+          (trend === "up"
             ? pal.accent || "#FFC531"
-            : pal.canvasLight || "#FFF3E1";
+            : pal.canvasLight || "#FFF3E1");
+        const bInk = pal.borderStrong || pal.ink || "#140D0A";
+        const bFg = readableAccentOn(pal.ink, cardFill, "#140D0A", 4.0, "#FFFFFF");
         builder.addShape({
           kind: boxKind,
           cornerRadiusPt: radius,
@@ -2160,7 +2176,7 @@ function renderNode(
           top: top + 4,
           width: fgW,
           height: fgH,
-          fillColor: isGum ? "#000000" : "#140D0A",
+          fillColor: isGum ? "#000000" : bInk,
         });
         builder.addShape({
           kind: boxKind,
@@ -2171,10 +2187,10 @@ function renderNode(
           width: fgW,
           height: fgH,
           fillColor: cardFill,
-          borderColor: isGum ? "#000000" : "#140D0A",
+          borderColor: isGum ? "#000000" : bInk,
           borderWeight: 2,
         });
-        const iconSvg = buildIconSvg(asString(p.icon) || undefined, "#140D0A", 22, {
+        const iconSvg = buildIconSvg(asString(p.icon) || undefined, bFg, 22, {
           fallbackText: label,
           kind: "metric",
           trend: trend === "up" || trend === "down" ? trend : "neutral",
@@ -2204,7 +2220,7 @@ function renderNode(
           fontSize: 9.5,
           fontFamily: monoFont,
           bold: true,
-          color: "#140D0A",
+          color: bFg,
         });
         builder.addShape({
           kind: "textbox",
@@ -2217,7 +2233,7 @@ function renderNode(
           fontSize: valFontSize,
           fontFamily: headingFont,
           bold: boldHeadings,
-          color: "#140D0A",
+          color: titleTextColor(ctx, bFg),
         });
         if (delta) {
           builder.addShape({
@@ -2231,7 +2247,7 @@ function renderNode(
             fontSize: 11.5,
             fontFamily: monoFont,
             bold: true,
-            color: trend === "down" ? "#A8150F" : "#140D0A",
+            color: trend === "down" ? pal.danger || "#A8150F" : bFg,
           });
         }
         return height;
@@ -2499,11 +2515,12 @@ function renderNode(
       const bodyH = estimateTextHeight(text, usableW - 24, 13.5, 6);
       const height = Math.max(60, titleH + bodyH + 22);
 
-      const isBrutal = comp === "brutalist-poster" || comp === "gumroad-pop";
-      const isRiso = comp === "riso-overprint";
+      const isBrutal = isBrutalSurface(ctx);
+      const isRiso = comp === "riso-overprint" && !isBrutal;
       const useFilledBand =
         isBrutal ||
         isRiso ||
+        ctx.style.surfaceMode !== "editorial-rules" ||
         comp === "swiss-rail" ||
         comp === "bauhaus-block" ||
         comp === "blueprint-draft" ||
@@ -2518,6 +2535,10 @@ function renderNode(
       if (isRiso) {
         const fgW = Math.max(20, usableW - 5);
         const fgH = Math.max(20, height - 4);
+        const risoFill = ctx.style.customCardColor || pal.canvasLight;
+        const risoBorder = pal.borderStrong || pal.ink;
+        const risoFg = readableAccentOn(pal.ink, risoFill, "#140D0A", 4.0, "#FFFFFF");
+        const risoPlate = pal.accentBright || pal.accent;
         builder.addShape({
           kind: "rect",
           id: builder.nextId("callout-overprint"),
@@ -2525,7 +2546,7 @@ function renderNode(
           top: top + 4,
           width: fgW,
           height: fgH,
-          fillColor: "#0078BF",
+          fillColor: risoPlate,
           fillTransparency: 0.4,
         });
         builder.addShape({
@@ -2535,11 +2556,11 @@ function renderNode(
           top,
           width: fgW,
           height: fgH,
-          fillColor: "#FAF4E8",
-          borderColor: "#1D1B4B",
+          fillColor: risoFill,
+          borderColor: risoBorder,
           borderWeight: 1.5,
         });
-        const risoCalloutIcon = buildIconSvg(asString(p.icon) || undefined, "#1D1B4B", 20, {
+        const risoCalloutIcon = buildIconSvg(asString(p.icon) || undefined, risoFg, 20, {
           fallbackText: `${title} ${text}`,
           kind: "callout",
           tone: tone === "success" || tone === "warning" ? tone : "info",
@@ -2571,7 +2592,7 @@ function renderNode(
             fontSize: 9.5,
             fontFamily: monoFont,
             bold: true,
-            color: readableAccentOn("#FF48B0", "#FAF4E8", "#1D1B4B", 3.6, "#C41878"),
+            color: readableAccentOn(pal.accent, risoFill, risoFg, 3.6),
           });
           innerTop += titleH + 2;
         }
@@ -2585,7 +2606,7 @@ function renderNode(
           text,
           fontSize: 13.5,
           fontFamily: bodyFont,
-          color: "#1D1B4B",
+          color: risoFg,
         });
         return height;
       }
@@ -2596,6 +2617,10 @@ function renderNode(
         const radius = brutalCornerRadius(ctx.style);
         const fgW = Math.max(20, usableW - 4);
         const fgH = Math.max(20, height - 4);
+        const cFill = ctx.style.customCardColor || (isGum ? pal.accent || "#FFC900" : pal.surface || "#F6E2C3");
+        const cInk = pal.borderStrong || pal.ink || "#140D0A";
+        const cFg = readableAccentOn(pal.ink, cFill, "#140D0A", 4.0, "#FFFFFF");
+        const cTitleCol = readableAccentOn(pal.accent, cFill, cFg, 3.6, pal.danger || "#A8150F");
         builder.addShape({
           kind: boxKind,
           cornerRadiusPt: radius,
@@ -2604,7 +2629,7 @@ function renderNode(
           top: top + 4,
           width: fgW,
           height: fgH,
-          fillColor: isGum ? "#000000" : "#140D0A",
+          fillColor: isGum ? "#000000" : cInk,
         });
         builder.addShape({
           kind: boxKind,
@@ -2614,11 +2639,11 @@ function renderNode(
           top,
           width: fgW,
           height: fgH,
-          fillColor: isGum ? "#FFC900" : "#F6E2C3",
-          borderColor: isGum ? "#000000" : "#140D0A",
+          fillColor: cFill,
+          borderColor: isGum ? "#000000" : cInk,
           borderWeight: 2,
         });
-        const cIcon = buildIconSvg(asString(p.icon) || undefined, "#A8150F", 20, {
+        const cIcon = buildIconSvg(asString(p.icon) || undefined, cTitleCol, 20, {
           fallbackText: `${title} ${text}`,
           kind: "callout",
           tone: tone === "success" || tone === "warning" ? tone : "info",
@@ -2651,7 +2676,7 @@ function renderNode(
             fontSize: 9.5,
             fontFamily: monoFont,
             bold: true,
-            color: "#A8150F",
+            color: cTitleCol,
           });
           innerTop += titleH + 2;
         }
@@ -2666,7 +2691,7 @@ function renderNode(
           fontSize: 13.5,
           fontFamily: bodyFont,
           bold: true,
-          color: "#140D0A",
+          color: cFg,
         });
         return height;
       }
@@ -2705,14 +2730,33 @@ function renderNode(
       });
 
       const padX = useFilledBand ? 14 : 0;
+      const stdCalloutIcon = buildIconSvg(asString(p.icon) || undefined, accentColor, 18, {
+        fallbackText: `${title} ${text}`,
+        kind: "callout",
+        tone: tone === "success" || tone === "warning" ? tone : "info",
+        stylePack,
+      });
+      const stdIconOff = stdCalloutIcon && usableW >= 160 ? 26 : 0;
+      if (stdCalloutIcon && usableW >= 160) {
+        builder.addShape({
+          kind: "svg",
+          id: builder.nextId("callout-icon"),
+          left: usableLeft + padX,
+          top: top + 13,
+          width: 17,
+          height: 17,
+          svg: stdCalloutIcon,
+          layer: "front",
+        });
+      }
       let innerTop = top + 10;
       if (title) {
         builder.addShape({
           kind: "textbox",
           id: builder.nextId("callout-title"),
-          left: usableLeft + padX,
+          left: usableLeft + padX + stdIconOff,
           top: innerTop,
-          width: usableW - padX * 2,
+          width: usableW - padX * 2 - stdIconOff,
           height: titleH,
           text: title.toUpperCase(),
           fontSize: 9.5,
@@ -2726,9 +2770,9 @@ function renderNode(
       builder.addShape({
         kind: "textbox",
         id: builder.nextId("callout-text"),
-        left: usableLeft + padX,
+        left: usableLeft + padX + stdIconOff,
         top: innerTop,
-        width: usableW - padX * 2,
+        width: usableW - padX * 2 - stdIconOff,
         height: bodyH,
         text,
         fontSize: 13.5,
@@ -2767,14 +2811,24 @@ function renderNode(
           comp === "nocturne-gallery" ||
           comp === "nordic-clean");
 
-      const isBrutal = comp === "brutalist-poster" || comp === "gumroad-pop";
-      const isRiso = comp === "riso-overprint";
+      const isBrutal = isBrutalSurface(ctx);
+      const isRiso = comp === "riso-overprint" && !isBrutal;
       if (isBrutal || isRiso) {
         const isGum = comp === "gumroad-pop";
         const boxKind = isRiso ? "rect" : brutalBoxKind(ctx.style);
         const radius = isRiso ? undefined : brutalCornerRadius(ctx.style);
         const fgW = Math.max(20, width - 5);
         const fgH = Math.max(20, height - 4);
+        const cardBorder = isRiso ? pal.borderStrong : isGum ? "#000000" : pal.borderStrong;
+        const cardFill =
+          ctx.style.customCardColor ||
+          (isRiso
+            ? pal.canvasLight || "#FAF4E8"
+            : accent
+              ? pal.accent || "#FFC531"
+              : pal.canvasLight || "#FFF3E1");
+        const cardFg = readableAccentOn(pal.ink, cardFill, "#140D0A", 4.0, "#FFFFFF");
+        const cardBodyFg = readableAccentOn(pal.inkSecondary || pal.ink, cardFill, cardFg, 3.6, "#E5E7EB");
         builder.addShape({
           kind: boxKind,
           cornerRadiusPt: radius,
@@ -2783,7 +2837,7 @@ function renderNode(
           top: top + 4,
           width: fgW,
           height: fgH,
-          fillColor: isRiso ? "#FFE800" : isGum ? "#000000" : "#140D0A",
+          fillColor: isRiso ? pal.accentBright || "#FFE800" : isGum ? "#000000" : cardBorder,
           fillTransparency: isRiso ? 0.38 : undefined,
         });
         builder.addShape({
@@ -2794,19 +2848,11 @@ function renderNode(
           top,
           width: fgW,
           height: fgH,
-          fillColor: isRiso
-            ? "#FAF4E8"
-            : isGum
-              ? accent
-                ? "#FF90E8"
-                : "#FFFFFF"
-              : accent
-                ? pal.accent || "#FFC531"
-                : pal.canvasLight || "#FFF3E1",
-          borderColor: isRiso ? "#1D1B4B" : isGum ? "#000000" : "#140D0A",
+          fillColor: cardFill,
+          borderColor: cardBorder,
           borderWeight: isRiso ? 1.5 : 2,
         });
-        const cardIcon = buildIconSvg(asString(p.icon) || undefined, isRiso ? "#1D1B4B" : "#140D0A", 22, {
+        const cardIcon = buildIconSvg(asString(p.icon) || undefined, cardFg, 22, {
           fallbackText: `${title} ${body}`,
           kind: "card",
           strokeScale: 1.15,
@@ -2823,7 +2869,7 @@ function renderNode(
               top: innerY + 3,
               width: 34,
               height: 34,
-              fillColor: accent ? "#FFE800" : "#FF48B0",
+              fillColor: accent ? pal.accentBright || "#FFE800" : pal.accent || "#FF48B0",
               fillTransparency: 0.42,
             });
             builder.addShape({
@@ -2833,8 +2879,8 @@ function renderNode(
               top: innerY,
               width: 34,
               height: 34,
-              fillColor: "#FAF4E8",
-              borderColor: "#1D1B4B",
+              fillColor: cardFill,
+              borderColor: cardBorder,
               borderWeight: 1.5,
             });
             builder.addShape({
@@ -2848,13 +2894,14 @@ function renderNode(
               layer: "front",
             });
           } else {
-            const mFill = isGum
-              ? accent
-                ? "#FFC900"
-                : "#FF90E8"
-              : accent
-                ? pal.canvasLight || "#FFF3E1"
-                : pal.accent || "#FFC531";
+            const mFill = accent ? pal.canvasLight || "#FFF3E1" : pal.accent || "#FFC531";
+            const mIconCol = readableAccentOn(pal.ink, mFill, "#140D0A", 4.0, "#FFFFFF");
+            const mIconSvg = buildIconSvg(asString(p.icon) || undefined, mIconCol, 22, {
+              fallbackText: `${title} ${body}`,
+              kind: "card",
+              strokeScale: 1.15,
+              stylePack,
+            }) || cardIcon;
             builder.addShape({
               kind: boxKind,
               cornerRadiusPt: radius,
@@ -2863,7 +2910,7 @@ function renderNode(
               top: innerY + 3,
               width: 36,
               height: 36,
-              fillColor: isGum ? "#000000" : "#140D0A",
+              fillColor: isGum ? "#000000" : cardBorder,
             });
             builder.addShape({
               kind: boxKind,
@@ -2874,7 +2921,7 @@ function renderNode(
               width: 36,
               height: 36,
               fillColor: mFill,
-              borderColor: isGum ? "#000000" : "#140D0A",
+              borderColor: isGum ? "#000000" : cardBorder,
               borderWeight: 2,
             });
             builder.addShape({
@@ -2884,7 +2931,7 @@ function renderNode(
               top: innerY + 7,
               width: 22,
               height: 22,
-              svg: cardIcon,
+              svg: mIconSvg,
               layer: "front",
             });
           }
@@ -2899,8 +2946,8 @@ function renderNode(
             text: String(Math.max(1, Math.round((left - 40) / Math.max(120, width)) + 1)).padStart(2, "0"),
             fontSize: 18,
             fontFamily: headingFont,
-            bold: true,
-            color: isRiso ? "#0078BF" : "#140D0A",
+            bold: boldHeadings,
+            color: isRiso ? readableAccentOn(pal.accentBright || pal.accent, cardFill, cardFg, 3.6) : cardFg,
             align: "right",
           });
           innerY += 46;
@@ -2918,7 +2965,7 @@ function renderNode(
             fontSize: 15,
             fontFamily: headingFont,
             bold: boldHeadings,
-            color: "#140D0A",
+            color: titleTextColor(ctx, cardFg),
           });
           innerY += th + 4;
         }
@@ -2934,7 +2981,7 @@ function renderNode(
             text: body,
             fontSize: 13.5,
             fontFamily: bodyFont,
-            color: "#2A1A14",
+            color: cardBodyFg,
           });
           innerY += bh + 4;
         }
@@ -3175,7 +3222,7 @@ function renderNode(
           fontSize: 15,
           fontFamily: headingFont,
           bold: boldHeadings,
-          color: ctx.dark ? pal.inkOnDark : pal.ink,
+          color: titleTextColor(ctx, ctx.dark ? pal.inkOnDark : pal.ink),
         });
         innerY += th + 4;
       }
@@ -3281,9 +3328,10 @@ function renderNode(
       if (count <= 8) {
         const cardH =
           forcedHeight ?? (width < 640 ? 236 : comp === "japanese-ma" ? 244 : 264);
-        const isBrutal = comp === "brutalist-poster" || comp === "gumroad-pop";
+        const isBrutal = isBrutalSurface(ctx);
         const boxed =
           isBrutal ||
+          ctx.style.surfaceMode !== "editorial-rules" ||
           comp === "swiss-rail" ||
           comp === "bauhaus-block" ||
           comp === "blueprint-draft" ||
@@ -3298,13 +3346,12 @@ function renderNode(
         const bBoxKind = brutalBoxKind(ctx.style);
         const bRadius = brutalCornerRadius(ctx.style);
         const chartCardFill =
-          comp === "gumroad-pop"
-            ? "#FFFFFF"
-            : comp === "brutalist-poster"
-              ? pal.canvasLight || "#FFF3E1"
-              : ctx.dark
-                ? pal.surfaceDark
-                : pal.surface;
+          ctx.style.customCardColor ||
+          (isBrutal
+            ? pal.canvasLight || "#FFF3E1"
+            : ctx.dark
+              ? pal.surfaceDark
+              : pal.surface);
         if (isBrutal) {
           builder.addShape({
             kind: bBoxKind,
@@ -3314,10 +3361,11 @@ function renderNode(
             top: top + 4,
             width: boxW,
             height: boxH,
-            fillColor: comp === "gumroad-pop" ? "#000000" : "#140D0A",
+            fillColor: comp === "gumroad-pop" ? "#000000" : pal.borderStrong || "#140D0A",
           });
         }
         if (boxed) {
+          const isSoftMat = !isBrutal && ctx.style.surfaceMode === "soft-tonal";
           builder.addShape({
             kind: isBrutal ? bBoxKind : "rect",
             cornerRadiusPt: isBrutal ? bRadius : undefined,
@@ -3327,8 +3375,14 @@ function renderNode(
             width: boxW,
             height: boxH,
             fillColor: chartCardFill,
-            borderColor: isBrutal ? "#140D0A" : ctx.dark ? pal.borderDark : pal.border,
-            borderWeight: isBrutal ? 2 : 0.75,
+            borderColor: isSoftMat
+              ? undefined
+              : isBrutal
+                ? pal.borderStrong || "#140D0A"
+                : ctx.dark
+                  ? pal.borderDark
+                  : pal.borderStrong,
+            borderWeight: isSoftMat ? undefined : isBrutal ? 2 : 1,
           });
         }
 
@@ -3599,7 +3653,7 @@ function renderNode(
           top: top + 4,
           width: boxW,
           height: boxH,
-          fillColor: "#140D0A",
+          fillColor: pal.borderStrong || pal.ink || "#140D0A",
         });
       }
       if (boxed) {
@@ -3611,8 +3665,8 @@ function renderNode(
           top,
           width: boxW,
           height: boxH,
-          fillColor: isBrutal ? "#FFF3E1" : ctx.dark ? pal.surfaceDark : pal.surface,
-          borderColor: isBrutal ? "#140D0A" : ctx.dark ? pal.borderDark : pal.border,
+          fillColor: ctx.style.customCardColor || (isBrutal ? pal.canvasLight : ctx.dark ? pal.surfaceDark : pal.surface),
+          borderColor: isBrutal ? pal.borderStrong || pal.ink : ctx.dark ? pal.borderDark : pal.border,
           borderWeight: isBrutal ? 2 : 0.75,
         });
       }
@@ -3931,7 +3985,7 @@ function renderNode(
               top: trackY - nodeSize / 2 + 3,
               width: nodeSize,
               height: nodeSize,
-              fillColor: "#140D0A",
+              fillColor: pal.borderStrong || pal.ink || "#140D0A",
             });
           }
           builder.addShape({
@@ -3942,7 +3996,7 @@ function renderNode(
             width: nodeSize,
             height: nodeSize,
             fillColor: nodeFill,
-            borderColor: isBrutalStep ? "#140D0A" : accentCol,
+            borderColor: isBrutalStep ? pal.borderStrong || pal.ink : accentCol,
             borderWeight: isBrutalStep ? 2 : 1.5,
           });
         }
@@ -4002,6 +4056,7 @@ function renderNode(
       const alt = asString(p.alt, "Image placeholder");
       const caption = asString(p.caption);
       const boxH = 140;
+      const imgBg = ctx.style.customCardColor || (ctx.dark ? pal.surfaceDark : pal.surface);
       builder.addShape({
         kind: sharp ? "rect" : "roundedRect",
         id: builder.nextId("image"),
@@ -4009,15 +4064,41 @@ function renderNode(
         top,
         width,
         height: boxH,
-        fillColor: ctx.dark ? pal.surfaceDark : pal.surface,
-        borderColor: ctx.dark ? pal.borderDark : pal.border,
-        borderWeight: 1,
+        fillColor: imgBg,
+        borderColor: ctx.dark ? pal.borderDark : pal.borderStrong,
+        borderWeight: 1.25,
         borderDash: true,
-        text: `[Visual Slot]\n${alt}`,
-        fontSize: 13.5,
+      });
+      const imgIcon = buildIconSvg("palette", readableAccentOn(pal.accent, imgBg, ctx.dark ? pal.inkOnDark : pal.ink, 3.2), 34, {
+        fallbackText: alt,
+        kind: "card",
+        stylePack,
+      });
+      if (imgIcon) {
+        builder.addShape({
+          kind: "svg",
+          id: builder.nextId("image-icon"),
+          left: Math.round(left + width / 2 - 17),
+          top: top + 34,
+          width: 34,
+          height: 34,
+          svg: imgIcon,
+          layer: "front",
+        });
+      }
+      builder.addShape({
+        kind: "textbox",
+        id: builder.nextId("image-alt"),
+        left: left + 16,
+        top: top + 76,
+        width: width - 32,
+        height: 44,
+        text: alt,
+        fontSize: 12.5,
         fontFamily: bodyFont,
-        textColor: ctx.dark ? pal.mutedOnDark : pal.muted,
+        color: ctx.dark ? pal.mutedOnDark : pal.muted,
         align: "center",
+        valign: "top",
       });
       if (caption) {
         builder.addShape({
@@ -4045,9 +4126,14 @@ function renderNode(
       const btnW = Math.min(280, Math.max(190, label.length * 8 + 56));
       const btnH = 38;
       const btnId = builder.nextId("btn");
-      const btnBg = ctx.dark ? pal.inkOnDark : pal.ink;
-      const btnFg = ctx.dark ? pal.canvasDark : pal.canvasLight;
-      if (comp === "brutalist-poster" || comp === "gumroad-pop") {
+      const btnBrutal = isBrutalSurface(ctx);
+      const btnBg = btnBrutal ? pal.accent || "#FFC531" : ctx.dark ? pal.inkOnDark : pal.ink;
+      const btnFg = btnBrutal
+        ? readableAccentOn(pal.ink, btnBg, "#140D0A", 4.0, "#FFFFFF")
+        : ctx.dark
+          ? pal.canvasDark
+          : pal.canvasLight;
+      if (btnBrutal) {
         builder.addShape({
           kind: brutalBoxKind(ctx.style),
           cornerRadiusPt: brutalCornerRadius(ctx.style),
@@ -4056,32 +4142,31 @@ function renderNode(
           top: top + 3,
           width: btnW,
           height: btnH,
-          fillColor: "#140D0A",
+          fillColor: pal.borderStrong || "#140D0A",
         });
       }
       builder.addShape({
-        kind: sharp || comp === "brutalist-poster" || comp === "gumroad-pop" ? "rect" : "roundedRect",
+        kind: sharp || btnBrutal ? "rect" : "roundedRect",
         id: btnId,
         left,
         top,
         width: btnW,
         height: btnH,
-        fillColor: comp === "brutalist-poster" ? pal.accent || "#FFC531" : btnBg,
-        borderColor: comp === "brutalist-poster" || comp === "gumroad-pop" ? "#140D0A" : undefined,
-        borderWeight: comp === "brutalist-poster" || comp === "gumroad-pop" ? 2 : undefined,
+        fillColor: btnBg,
+        borderColor: btnBrutal ? pal.borderStrong || "#140D0A" : undefined,
+        borderWeight: btnBrutal ? 2 : undefined,
         text: label,
         fontSize: 12.5,
         fontFamily: bodyFont,
         bold: true,
-        textColor: comp === "brutalist-poster" ? "#140D0A" : btnFg,
+        textColor: btnFg,
         align: "center",
       });
-      const btnIcon = buildIconSvg(
-        asString(p.icon) || undefined,
-        comp === "brutalist-poster" ? "#140D0A" : btnFg,
-        15,
-        { fallbackText: label, kind: "button" },
-      );
+      const btnIcon = buildIconSvg(asString(p.icon) || undefined, btnFg, 15, {
+        fallbackText: label,
+        kind: "button",
+        stylePack,
+      });
       if (btnIcon) {
         builder.addShape({
           kind: "svg",
@@ -4482,11 +4567,15 @@ function renderHeroMetricTile(
   const trend = asString(p.trend, "neutral");
   const pal = ctx.style.palette;
   const comp = ctx.style.composition;
-  const isBrutal = comp === "brutalist-poster" || comp === "gumroad-pop";
+  const isBrutal = isBrutalSurface(ctx);
   const isGum = comp === "gumroad-pop";
   const fgW = isBrutal ? Math.max(40, width - 5) : width;
   const fgH = isBrutal ? Math.max(40, height - 5) : height;
   const arrow = trend === "up" ? "▲ " : trend === "down" ? "▼ " : "";
+  const heroBg =
+    ctx.style.customCardColor ||
+    (isBrutal ? pal.accent || "#FFC531" : ctx.dark ? pal.surfaceDark : pal.canvasDark);
+  const heroBorder = pal.borderStrong || "#140D0A";
 
   if (isBrutal) {
     const hBoxKind = brutalBoxKind(ctx.style);
@@ -4499,7 +4588,7 @@ function renderHeroMetricTile(
       top: top + 5,
       width: fgW,
       height: fgH,
-      fillColor: isGum ? "#000000" : "#140D0A",
+      fillColor: isGum ? "#000000" : heroBorder,
     });
     builder.addShape({
       kind: hBoxKind,
@@ -4509,12 +4598,11 @@ function renderHeroMetricTile(
       top,
       width: fgW,
       height: fgH,
-      fillColor: isGum ? "#FFC900" : "#FFC531",
-      borderColor: isGum ? "#000000" : "#140D0A",
+      fillColor: heroBg,
+      borderColor: isGum ? "#000000" : heroBorder,
       borderWeight: 2.5,
     });
   } else {
-    const slabBg = ctx.dark ? pal.surfaceDark : pal.canvasDark;
     builder.addShape({
       kind: usesSharpGeometry(ctx) ? "rect" : "roundedRect",
       id: builder.nextId("metric-bg"),
@@ -4522,7 +4610,7 @@ function renderHeroMetricTile(
       top,
       width: fgW,
       height: fgH,
-      fillColor: slabBg,
+      fillColor: heroBg,
       borderColor: ctx.dark ? pal.borderDark : undefined,
       borderWeight: ctx.dark ? 1 : undefined,
     });
@@ -4537,9 +4625,15 @@ function renderHeroMetricTile(
     });
   }
 
-  const heroFg = isBrutal ? "#140D0A" : pal.inkOnDark;
-  const heroMuted = isBrutal ? "#3D2A21" : pal.mutedOnDark;
-  const heroAccent = isBrutal ? "#A8150F" : pal.accentBright;
+  const heroFg = isBrutal
+    ? readableAccentOn(pal.ink, heroBg, "#140D0A", 4.0, "#FFFFFF")
+    : readableAccentOn(pal.inkOnDark, heroBg, "#FFFFFF", 4.0, "#140D0A");
+  const heroMuted = isBrutal
+    ? readableAccentOn(pal.inkSecondary || pal.muted, heroBg, heroFg, 3.4, "#E5E7EB")
+    : pal.mutedOnDark;
+  const heroAccent = isBrutal
+    ? readableAccentOn(pal.danger || "#A8150F", heroBg, heroFg, 3.6, "#FFFFFF")
+    : readableAccentOn(pal.accentBright, heroBg, heroFg, 3.6, "#FFFFFF");
   const padX = 22;
   const innerW = fgW - padX * 2;
   const heroValSize = value.length > 9 ? 36 : value.length > 6 ? 46 : 56;
@@ -4589,7 +4683,7 @@ function renderHeroMetricTile(
     fontSize: heroValSize,
     fontFamily: ctx.style.typography.headingFont,
     bold: ctx.style.typography.boldHeadings !== false,
-    color: heroFg,
+    color: titleTextColor(ctx, heroFg),
   });
 
   if (delta) {
@@ -4604,7 +4698,7 @@ function renderHeroMetricTile(
       fontSize: 13.5,
       fontFamily: ctx.style.typography.monoFont,
       bold: true,
-      color: isBrutal ? (trend === "down" ? "#E2241B" : "#140D0A") : heroAccent,
+      color: isBrutal ? (trend === "down" ? pal.danger || "#A8150F" : heroFg) : heroAccent,
     });
   }
 
@@ -4619,7 +4713,7 @@ function renderHeroMetricTile(
       top: ruleY,
       width: innerW,
       height: 1,
-      color: isBrutal ? "#140D0A" : pal.borderDark,
+      color: isBrutal ? heroBorder : pal.borderDark,
       weight: isBrutal ? 1.5 : 0.75,
     });
     let textY = ruleY + 12;
@@ -4652,7 +4746,7 @@ function renderHeroMetricTile(
         fontSize: 12.5,
         fontFamily: ctx.style.typography.bodyFont,
         bold: isBrutal,
-        color: isBrutal ? "#140D0A" : heroMuted,
+        color: isBrutal ? heroFg : heroMuted,
       });
     }
   }
@@ -4778,12 +4872,12 @@ function renderSplitRoadmap(
 ): void {
   const pal = ctx.style.palette;
   const comp = ctx.style.composition;
-  const isBrutal = comp === "brutalist-poster";
+  const isBrutal = isBrutalSurface(ctx);
   const leftW = Math.round(bodyW * 0.45);
   const rightLeft = bodyLeft + leftW + ctx.gapX + 8;
   const rightW = bodyW - leftW - ctx.gapX - 8;
   const items = asStringArray(stepsNode.props?.items).slice(0, 6);
-  const accentCol = ctx.dark ? pal.accentBright : isBrutal ? "#FF4D1C" : pal.accent;
+  const accentCol = ctx.dark ? pal.accentBright : isBrutal ? pal.accentBright || pal.accent : pal.accent;
 
   if (items.length > 0) {
     const spineH = Math.min(312, Math.max(160, availH));
@@ -4804,7 +4898,7 @@ function renderSplitRoadmap(
         y1: firstCy,
         x2: spineX,
         y2: lastCy,
-        color: isBrutal ? "#140D0A" : ctx.dark ? pal.borderDark : pal.borderStrong,
+        color: isBrutal ? pal.borderStrong || pal.ink : ctx.dark ? pal.borderDark : pal.borderStrong,
         weight: isBrutal ? 2 : 1.25,
       });
     }
@@ -4842,8 +4936,8 @@ function renderSplitRoadmap(
         top: cy - 6,
         width: 12,
         height: 12,
-        fillColor: isLast ? (isBrutal ? "#FFC531" : accentCol) : ctx.dark ? pal.canvasDark : pal.canvasLight,
-        borderColor: isBrutal ? "#140D0A" : accentCol,
+        fillColor: isLast ? (isBrutal ? pal.accent : accentCol) : ctx.dark ? pal.canvasDark : pal.canvasLight,
+        borderColor: isBrutal ? pal.borderStrong || pal.ink : accentCol,
         borderWeight: isBrutal ? 2 : 1.75,
       });
       builder.addShape({

@@ -64,6 +64,9 @@ export interface StylePatchPayload {
   customAccent?: string;
   customTitleColor?: string;
   customCardColor?: string;
+  customHeadingFont?: string;
+  customBodyFont?: string;
+  customMonoFont?: string;
   previewInPowerPoint?: boolean;
 }
 
@@ -253,6 +256,9 @@ const MCP_TOOLS = [
         customAccent: { type: "string" },
         customTitleColor: { type: "string" },
         customCardColor: { type: "string" },
+        customHeadingFont: { type: "string", description: "Any installed heading font family (e.g. 'Space Grotesk', 'Playfair Display')." },
+        customBodyFont: { type: "string", description: "Any installed body font family (e.g. 'Inter', 'Calibri')." },
+        customMonoFont: { type: "string", description: "Any installed monospace font family (e.g. 'JetBrains Mono', 'Consolas')." },
         previewInPowerPoint: {
           type: "boolean",
           description:
@@ -993,6 +999,9 @@ export class BridgeController {
         if (typeof args.customAccent === "string") patch.customAccent = args.customAccent;
         if (typeof args.customTitleColor === "string") patch.customTitleColor = args.customTitleColor;
         if (typeof args.customCardColor === "string") patch.customCardColor = args.customCardColor;
+        if (typeof args.customHeadingFont === "string") patch.customHeadingFont = args.customHeadingFont;
+        if (typeof args.customBodyFont === "string") patch.customBodyFont = args.customBodyFont;
+        if (typeof args.customMonoFont === "string") patch.customMonoFont = args.customMonoFont;
         if (typeof args.previewInPowerPoint === "boolean") {
           patch.previewInPowerPoint = args.previewInPowerPoint;
         }

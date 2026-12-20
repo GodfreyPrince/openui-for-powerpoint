@@ -742,6 +742,10 @@ function condenseShape(sh: ShapeSnapshot): Record<string, unknown> {
     bounds: [sh.left, sh.top, sh.width, sh.height],
   };
   if (sh.text) out.text = sh.text.slice(0, 500);
+  if (sh.fontName) out.fontName = sh.fontName;
+  if (typeof sh.fontSize === "number") out.fontSize = sh.fontSize;
+  if (sh.fontColor) out.fontColor = sh.fontColor;
+  if (sh.fillColor) out.fillColor = sh.fillColor;
   if (sh.tableValues) out.tableValues = sh.tableValues.slice(0, 12);
   if (sh.groupChildren && sh.groupChildren.length > 0) {
     out.groupChildren = sh.groupChildren.map(condenseShape);
@@ -761,6 +765,7 @@ export function summarizePresentationContext(
     return {
       slideIndex: sl.index,
       selected: sl.selected,
+      ...(sl.backgroundColor ? { backgroundColor: sl.backgroundColor } : {}),
       shapes: sl.shapes.map(condenseShape),
       ...(ooxml &&
       (ooxml.charts.length > 0 ||
@@ -808,7 +813,7 @@ export function buildCliPrompt(options: {
 
   if (options.presentationContext) {
     parts.push(
-      "Live PowerPoint Presentation Context (readable shapes, tables, charts, SmartArt, notes):",
+      "Live PowerPoint Presentation Context (readable shapes, edited text, custom fontName/fontColor/fillColor/backgroundColor, tables, charts, SmartArt, notes) — HONOR any direct user edits inside PowerPoint slides:",
     );
     parts.push(summarizePresentationContext(options.presentationContext));
     parts.push("");

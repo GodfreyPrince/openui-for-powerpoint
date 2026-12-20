@@ -294,6 +294,9 @@ export interface DeckStyleConfig {
   illustration?: string;
   customTitleColor?: string;
   customCardColor?: string;
+  customHeadingFont?: string;
+  customBodyFont?: string;
+  customMonoFont?: string;
 }
 
 export const TYPOGRAPHY_PAIRINGS: Record<TypographyId, TypographyTokens> = {
@@ -1976,6 +1979,85 @@ export function contrastRatio(hexA: string, hexB: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
+function mixHex(a: string, b: string, t: number): string {
+  const ca = a.trim().replace(/^#/, "");
+  const cb = b.trim().replace(/^#/, "");
+  if (!/^[0-9a-fA-F]{6}$/.test(ca) || !/^[0-9a-fA-F]{6}$/.test(cb)) return a;
+  const r = Math.round(parseInt(ca.slice(0, 2), 16) * (1 - t) + parseInt(cb.slice(0, 2), 16) * t);
+  const g = Math.round(parseInt(ca.slice(2, 4), 16) * (1 - t) + parseInt(cb.slice(2, 4), 16) * t);
+  const bl = Math.round(parseInt(ca.slice(4, 6), 16) * (1 - t) + parseInt(cb.slice(4, 6), 16) * t);
+  return `#${r.toString(16).padStart(2, "0")}${g.toString(16).padStart(2, "0")}${bl.toString(16).padStart(2, "0")}`.toUpperCase();
+}
+
+function normHex6(hex: string | undefined, fallback: string): string {
+  const c = (hex || "").trim().replace(/^#/, "");
+  if (/^[0-9a-fA-F]{3}$/.test(c)) return `#${c[0]}${c[0]}${c[1]}${c[1]}${c[2]}${c[2]}`.toUpperCase();
+  if (/^[0-9a-fA-F]{6}$/.test(c)) return `#${c}`.toUpperCase();
+  return fallback;
+}
+
+/** Registers (or updates) a user-created custom palette so it appears in carousels & renders live. */
+export function registerCustomPalette(opts: {
+  id?: string;
+  name: string;
+  canvasLight: string;
+  surface: string;
+  ink: string;
+  accent: string;
+  canvasDark?: string;
+}): PaletteTokens {
+  const canvasLight = normHex6(opts.canvasLight, "#FAF8F4");
+  const surface = normHex6(opts.surface, mixHex(canvasLight, "#000000", 0.05));
+  const ink = normHex6(opts.ink, "#18181B");
+  const accent = normHex6(opts.accent, "#2563EB");
+  const canvasDark = normHex6(
+    opts.canvasDark,
+    relativeLuminance(canvasLight) < 0.2 ? canvasLight : mixHex(ink, "#000000", 0.25),
+  );
+  const slug =
+    opts.id ||
+    `custom-${opts.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "palette"}`;
+  const palette: PaletteTokens = {
+    id: slug,
+    name: opts.name.trim() || "Custom Palette",
+    canvasLight,
+    canvasDark,
+    surface,
+    surfaceAlt: mixHex(surface, ink, 0.06),
+    surfaceDark: mixHex(canvasDark, "#FFFFFF", 0.09),
+    ink,
+    inkSecondary: mixHex(ink, canvasLight, 0.14),
+    muted: mixHex(ink, canvasLight, 0.42),
+    inkOnDark: contrastRatio("#FFFDF9", canvasDark) >= 4.5 ? "#FFFDF9" : "#F4F4F5",
+    mutedOnDark: mixHex(canvasDark, "#FFFFFF", 0.65),
+    accent,
+    accentBright: mixHex(accent, "#FFFFFF", 0.16),
+    accentSoft: mixHex(accent, canvasLight, 0.72),
+    accentTint: mixHex(accent, canvasLight, 0.86),
+    border: mixHex(ink, canvasLight, 0.72),
+    borderStrong: ink,
+    borderDark: mixHex(canvasDark, "#FFFFFF", 0.22),
+    chartMuted: mixHex(ink, canvasLight, 0.65),
+    success: "#15803D",
+    successTint: "#DCFCE7",
+    warning: "#B45309",
+    warningTint: "#FEF3C7",
+    danger: "#B91C1C",
+    dangerTint: "#FEE2E2",
+    chartSeries: [accent, mixHex(accent, ink, 0.35), mixHex(accent, canvasLight, 0.4), ink],
+  };
+  const existingIdx = COLOR_PALETTES.findIndex((p) => p.id === palette.id);
+  if (existingIdx >= 0) COLOR_PALETTES[existingIdx] = palette;
+  else COLOR_PALETTES.push(palette);
+  return palette;
+}
+
+const INTRINSICALLY_HEAVY_FONTS_RE = /^(impact|anton|archivo black|bebas neue|black han sans|oswald)$/i;
+
+export function isHeavyDisplayFont(fontName?: string): boolean {
+  return Boolean(fontName && INTRINSICALLY_HEAVY_FONTS_RE.test(fontName.trim()));
+}
+
 export function resolveStyleConfig(
   partial?: Partial<{
     presetId: string;
@@ -1994,6 +2076,9 @@ export function resolveStyleConfig(
     customAccent: string;
     customTitleColor: string;
     customCardColor: string;
+    customHeadingFont: string;
+    customBodyFont: string;
+    customMonoFont: string;
   }>,
 ): DeckStyleConfig {
   const preset = findPreset(partial?.presetId);
@@ -2001,18 +2086,46 @@ export function resolveStyleConfig(
   const resolvedPaletteId = LEGACY_PALETTE_ALIASES[rawPaletteId] ?? rawPaletteId;
   const basePalette =
     COLOR_PALETTES.find((p) => p.id === resolvedPaletteId) ?? COLOR_PALETTES[0];
-  const typography =
+  const baseTyp =
     TYPOGRAPHY_PAIRINGS[partial?.typographyId ?? preset.typographyId] ??
     TYPOGRAPHY_PAIRINGS["editorial-serif"];
+  const hFont = partial?.customHeadingFont?.trim() || baseTyp.headingFont;
+  const bFont = partial?.customBodyFont?.trim() || baseTyp.bodyFont;
+  const mFont = partial?.customMonoFont?.trim() || baseTyp.monoFont;
+  const typography: TypographyTokens = {
+    ...baseTyp,
+    headingFont: hFont,
+    bodyFont: bFont,
+    monoFont: mFont,
+    boldHeadings: isHeavyDisplayFont(hFont) ? false : baseTyp.boldHeadings,
+    name:
+      partial?.customHeadingFont || partial?.customBodyFont
+        ? `${hFont} + ${bFont}`
+        : baseTyp.name,
+  };
+
+  const cCanvas = partial?.customCanvas ? normHex6(partial.customCanvas, basePalette.canvasLight) : undefined;
+  const cCard = partial?.customCardColor ? normHex6(partial.customCardColor, basePalette.surface) : undefined;
+  const cInk = partial?.customInk ? normHex6(partial.customInk, basePalette.ink) : undefined;
+  const cAccent = partial?.customAccent ? normHex6(partial.customAccent, basePalette.accent) : undefined;
+  const canvasLight = cCanvas || basePalette.canvasLight;
+  const ink = cInk || basePalette.ink;
+  const accent = cAccent || basePalette.accent;
 
   const palette: PaletteTokens = {
     ...basePalette,
-    canvasLight: partial?.customCanvas || basePalette.canvasLight,
-    surface: partial?.customCardColor || basePalette.surface,
-    ink: partial?.customInk || basePalette.ink,
-    accent: partial?.customAccent || basePalette.accent,
-    accentBright: partial?.customAccent || basePalette.accentBright,
-    borderStrong: partial?.customInk || basePalette.borderStrong,
+    canvasLight,
+    surface: cCard || (cCanvas ? mixHex(canvasLight, ink, 0.06) : basePalette.surface),
+    surfaceAlt: cCard ? mixHex(cCard, ink, 0.06) : basePalette.surfaceAlt,
+    ink,
+    inkSecondary: cInk ? mixHex(ink, canvasLight, 0.14) : basePalette.inkSecondary,
+    muted: cInk || cCanvas ? mixHex(ink, canvasLight, 0.42) : basePalette.muted,
+    accent,
+    accentBright: cAccent || basePalette.accentBright,
+    accentSoft: cAccent ? mixHex(accent, canvasLight, 0.72) : basePalette.accentSoft,
+    accentTint: cAccent ? mixHex(accent, canvasLight, 0.85) : basePalette.accentTint,
+    border: cInk || cCanvas ? mixHex(ink, canvasLight, 0.72) : basePalette.border,
+    borderStrong: cInk || basePalette.borderStrong,
   };
 
   const composition = partial?.composition ?? preset.composition;
@@ -2030,7 +2143,10 @@ export function resolveStyleConfig(
     emphasisMark: partial?.emphasisMark ?? preset.emphasisMark ?? "none",
     darkInvert: false,
     illustration: partial?.illustration ?? preset.illustration,
-    customTitleColor: partial?.customTitleColor,
-    customCardColor: partial?.customCardColor,
+    customTitleColor: partial?.customTitleColor ? normHex6(partial.customTitleColor, ink) : undefined,
+    customCardColor: cCard,
+    customHeadingFont: partial?.customHeadingFont?.trim() || undefined,
+    customBodyFont: partial?.customBodyFont?.trim() || undefined,
+    customMonoFont: partial?.customMonoFont?.trim() || undefined,
   };
 }

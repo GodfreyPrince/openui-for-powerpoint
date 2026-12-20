@@ -5,8 +5,13 @@ import { buildIconSvg, resolveSemanticIconName } from "../src/library/iconResolv
 import { parseDeck } from "../src/parser/streamParser.ts";
 import { buildAnatomyShapeSpecs } from "../src/renderer/anatomyOverlay.ts";
 import { buildSlideDecorSvg } from "../src/renderer/designDecor.ts";
+import { extractDirectPowerPointEdits } from "../src/renderer/editCapture.ts";
 import { buildSingleSlidePptxBase64 } from "../src/renderer/pptxSlideBuilder.ts";
-import { STYLE_PRESETS, resolveStyleConfig } from "../src/themes/designSystems.ts";
+import {
+  STYLE_PRESETS,
+  registerCustomPalette,
+  resolveStyleConfig,
+} from "../src/themes/designSystems.ts";
 
 function lum(hex: string): number {
   const clean = hex.replace("#", "");
@@ -333,5 +338,141 @@ describe("Icons, style-faithful decor SVGs, sharp brutalist geometry & contrast"
     const chartShapes = buildAnatomyShapeSpecs(chartDeck.slides[0], style, "chart");
     expect(chartShapes.some((s) => s.id.endsWith("-anatomy-pin-chart"))).toBe(true);
     expect(chartShapes.some((s) => s.id.endsWith("-anatomy-highlight-chart"))).toBe(true);
+  });
+
+  it("honors custom colors, custom fonts, emphasisMark, eraId, and surfaceMode across bold and editorial styles", () => {
+    const customPal = registerCustomPalette({
+      name: "Ocean Test",
+      canvasLight: "#F0F8FF",
+      surface: "#DCEEFF",
+      ink: "#0B1F3A",
+      accent: "#0077CC",
+    });
+    const src = [
+      'root = Stack([s1, s2, s3])',
+      's1 = Stack([t1, kpis, c1], "vertical", "KPIs", "light", "TEST")',
+      't1 = Title("Ocean Test Deck", "Custom style overrides")',
+      'kpis = Stack([m1, m2], "horizontal")',
+      'm1 = Metric("Revenue", "$9M", "+10%", "up")',
+      'm2 = Metric("Margin", "45%", "+2%", "up")',
+      'c1 = Callout("Note body", "Head", "info")',
+      's2 = Stack([t2, ch2], "vertical", "Chart", "light", "DATA")',
+      't2 = Title("Sales Trend", "Quarterly")',
+      'ch2 = BarChart(["Q1", "Q2", "Q3"], [10, 20, 30], "Sales", "")',
+      's3 = Stack([t3, p1, tbl], "vertical", "Card", "light", "PILLAR")',
+      't3 = Title("Card & Table", "Testing overrides")',
+      'p1 = Card("Focus", "Custom card fill", [], false)',
+      'tbl = Table(["Col", "Val"], [["A", "1"], ["B", "2"]], "Cap")',
+    ].join("\n");
+    const root = parseDeck(src).root;
+
+    // 1. Even burn-the-chat (which used to hardcode #FFC531/#140D0A/#FFF3E1) must honor custom overrides!
+    const btcCustom = resolveStyleConfig({
+      presetId: "burn-the-chat",
+      paletteId: customPal.id,
+      customTitleColor: "#CC1144",
+      customCardColor: "#E8F8E8",
+      customHeadingFont: "Montserrat",
+      customBodyFont: "Inter",
+      emphasisMark: "underline",
+    });
+    const btcDeck = layoutDeck(root, btcCustom);
+    const tShape = btcDeck.slides[0].shapes.find((s) => s.kind === "textbox" && s.id.includes("-title"));
+    expect(tShape && tShape.kind === "textbox" ? tShape.color : undefined).toBe("#CC1144");
+    expect(tShape && tShape.kind === "textbox" ? tShape.fontFamily : undefined).toBe("Montserrat");
+    const cardShape = btcDeck.slides[2].shapes.find((s) => s.id.includes("card-bg"));
+    expect(cardShape && cardShape.kind !== "line" && cardShape.kind !== "table" && cardShape.kind !== "svg" ? cardShape.fillColor : undefined).toBe("#E8F8E8");
+    expect(btcDeck.slides[0].shapes.some((s) => s.id.includes("title-emphasis"))).toBe(true);
+
+    // 2. Switching eraId="sketchbook" on burn-the-chat must switch cards to Rough.js!
+    const btcSketch = resolveStyleConfig({ presetId: "burn-the-chat", eraId: "sketchbook" });
+    expect(layoutDeck(root, btcSketch).slides[2].shapes.some((s) => s.id.includes("card-rough"))).toBe(true);
+
+    // 3. emphasisMark must render on kinfolk-editorial and risograph-zine too (not just sketchbook/brutalist!)
+    for (const pid of ["kinfolk-editorial", "risograph-zine", "classic-win95"]) {
+      const d = layoutDeck(root, resolveStyleConfig({ presetId: pid, emphasisMark: "circle" }));
+      expect(d.slides[0].shapes.some((s) => s.id.includes("title-emphasis")), pid).toBe(true);
+    }
+
+    // 4. surfaceMode must visibly change BarChart frame & Table rules
+    const edDeck = layoutDeck(root, resolveStyleConfig({ presetId: "kinfolk-editorial", surfaceMode: "editorial-rules" }));
+    const grDeck = layoutDeck(root, resolveStyleConfig({ presetId: "kinfolk-editorial", surfaceMode: "swiss-grid" }));
+    expect(edDeck.slides[1].shapes.some((s) => s.id.includes("barchart-card"))).toBe(false);
+    expect(grDeck.slides[1].shapes.some((s) => s.id.includes("barchart-card"))).toBe(true);
+    const edTbl = edDeck.slides[2].shapes.find((s) => s.kind === "table");
+    const grTbl = grDeck.slides[2].shapes.find((s) => s.kind === "table");
+    expect(edTbl && edTbl.kind === "table" ? edTbl.tableStyle?.minimalRules : undefined).toBe(true);
+    expect(grTbl && grTbl.kind === "table" ? grTbl.tableStyle?.minimalRules : undefined).toBe(false);
+  });
+
+  it("captures direct user PowerPoint edits (font, title color, card fill, accent, background)", () => {
+    const base = resolveStyleConfig({ presetId: "burn-the-chat" });
+    const captured = extractDirectPowerPointEdits(
+      {
+        slideCount: 2,
+        selectedSlideIndices: [0],
+        selectedShapeIds: [],
+        slides: [
+          {
+            index: 0,
+            id: "s0",
+            selected: true,
+            backgroundColor: "#140D0A",
+            shapes: [
+              {
+                id: "1",
+                name: "openui:s0-title-3",
+                type: "TextBox",
+                left: 52,
+                top: 80,
+                width: 700,
+                height: 50,
+                text: "Edited Deck",
+                fontName: "Playfair Display",
+                fontColor: "#0055FF",
+                isOpenUI: true,
+              },
+              {
+                id: "2",
+                name: "openui:s0-kicker-bar-1",
+                type: "GeometricShape",
+                left: 52,
+                top: 40,
+                width: 40,
+                height: 4,
+                fillColor: "#22AA55",
+                isOpenUI: true,
+              },
+            ],
+          },
+          {
+            index: 1,
+            id: "s1",
+            selected: false,
+            backgroundColor: "#F2F7FB",
+            shapes: [
+              {
+                id: "3",
+                name: "openui:s1-card-bg-2",
+                type: "GeometricShape",
+                left: 52,
+                top: 160,
+                width: 260,
+                height: 160,
+                fillColor: "#E0EEFF",
+                isOpenUI: true,
+              },
+            ],
+          },
+        ],
+      },
+      base,
+    );
+    expect(captured.hasEdits).toBe(true);
+    expect(captured.patch.customHeadingFont).toBe("Playfair Display");
+    expect(captured.patch.customTitleColor).toBe("#0055FF");
+    expect(captured.patch.customAccent).toBe("#22AA55");
+    expect(captured.patch.customCardColor).toBe("#E0EEFF");
+    expect(captured.patch.customCanvas).toBe("#F2F7FB");
   });
 });

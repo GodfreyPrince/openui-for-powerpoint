@@ -11,6 +11,7 @@ import type { BridgeEvent, StylePatchPayload } from "../bridge/mcpHandler.ts";
 import { buildVersionGallery, composeApprovedDeck, type VersionGalleryPlan } from "../layout/versionGallery.ts";
 import { attachAnatomyOverlay } from "../renderer/anatomyOverlay.ts";
 import { StreamingDeckRenderer } from "../renderer/deckRenderer.ts";
+import { extractDirectPowerPointEdits } from "../renderer/editCapture.ts";
 import {
   MockPowerPointDriver,
   OfficePowerPointDriver,
@@ -24,6 +25,7 @@ import {
   STYLE_PRESETS,
   TYPOGRAPHY_PAIRINGS,
   registerCustomDesignPreset,
+  registerCustomPalette,
   resolveStyleConfig,
   type DensityMode,
   type EmphasisMark,
@@ -153,6 +155,23 @@ const fontNextBtn = getEl<HTMLButtonElement>("font-next-btn");
 const fontNameEl = getEl<HTMLSpanElement>("font-name");
 const fontCountLabel = getEl<HTMLSpanElement>("font-count-label");
 
+const customPalName = getEl<HTMLInputElement>("custom-pal-name");
+const customPalCanvas = getEl<HTMLInputElement>("custom-pal-canvas");
+const customPalSurface = getEl<HTMLInputElement>("custom-pal-surface");
+const customPalInk = getEl<HTMLInputElement>("custom-pal-ink");
+const customPalAccent = getEl<HTMLInputElement>("custom-pal-accent");
+const customPalApplyBtn = getEl<HTMLButtonElement>("custom-pal-apply-btn");
+
+const customFontHeading = getEl<HTMLInputElement>("custom-font-heading");
+const customFontBody = getEl<HTMLInputElement>("custom-font-body");
+const customFontMono = getEl<HTMLInputElement>("custom-font-mono");
+const customFontApplyBtn = getEl<HTMLButtonElement>("custom-font-apply-btn");
+const customFontResetBtn = getEl<HTMLButtonElement>("custom-font-reset-btn");
+
+const pptEditsPill = getEl<HTMLDivElement>("ppt-edits-pill");
+const pptEditsText = getEl<HTMLSpanElement>("ppt-edits-text");
+const pptEditsIgnore = getEl<HTMLButtonElement>("ppt-edits-ignore");
+
 const syncStyleToggle = getEl<HTMLInputElement>("sync-style-toggle");
 const syncedStylePreview = getEl<HTMLParagraphElement>("synced-style-preview");
 const goGenerateBtn = getEl<HTMLButtonElement>("go-generate-btn");
@@ -258,6 +277,43 @@ let previewAllAbort = false;
 let clarifyHistory: GrillTurnMessage[] = [];
 let clarifyBasePrompt = "";
 let lockedBrief: Record<string, string> | undefined;
+let ignoreDetectedPptEdits = false;
+const CUSTOM_PALETTES_KEY = "openui.customPalettes.v1";
+const CUSTOM_FONTS_KEY = "openui.customFonts.v1";
+
+function loadSavedCustomBrandAssets(): void {
+  try {
+    const rawPals = localStorage.getItem(CUSTOM_PALETTES_KEY);
+    if (rawPals) {
+      const list = JSON.parse(rawPals) as Array<{
+        id?: string;
+        name: string;
+        canvasLight: string;
+        surface: string;
+        ink: string;
+        accent: string;
+      }>;
+      for (const p of list) {
+        if (p && p.name && p.canvasLight && p.ink && p.accent) {
+          registerCustomPalette(p);
+        }
+      }
+    }
+  } catch {
+    // Ignore storage issues
+  }
+  try {
+    const rawFonts = localStorage.getItem(CUSTOM_FONTS_KEY);
+    if (rawFonts) {
+      const f = JSON.parse(rawFonts) as { heading?: string; body?: string; mono?: string };
+      if (f.heading) customFontHeading.value = f.heading;
+      if (f.body) customFontBody.value = f.body;
+      if (f.mono) customFontMono.value = f.mono;
+    }
+  } catch {
+    // Ignore storage issues
+  }
+}
 let lockedBriefSummary = "";
 let lastGeneratedSource = "";
 let fbPaletteIdx = 0;
@@ -667,6 +723,9 @@ function refreshSyncedStyleStrip(): void {
     customAccent: styleOverrides.customAccent,
     customTitleColor: styleOverrides.customTitleColor,
     customCardColor: styleOverrides.customCardColor,
+    customHeadingFont: styleOverrides.customHeadingFont,
+    customBodyFont: styleOverrides.customBodyFont,
+    customMonoFont: styleOverrides.customMonoFont,
   });
   syncedStylePreview.textContent = syncStyleToPrompt
     ? sentence
@@ -1013,16 +1072,6 @@ async function sendGenerationPrompt(rawUserText: string, stylePatchOverride?: St
   }
 
   const effectivePatch = stylePatchOverride ?? effectiveStylePatch(previewedStyleId);
-  const styleNotes = syncStyleToPrompt
-    ? buildStylePromptSentence(resolveStyleConfig(effectivePatch), {
-        customCanvas: effectivePatch.customCanvas,
-        customInk: effectivePatch.customInk,
-        customAccent: effectivePatch.customAccent,
-        customTitleColor: effectivePatch.customTitleColor,
-        customCardColor: effectivePatch.customCardColor,
-      })
-    : undefined;
-  const fullPrompt = styleNotes ? `${userText}\n\n${styleNotes}` : userText;
 
   progressPanel.hidden = false;
   errorBox.hidden = true;
@@ -1037,16 +1086,46 @@ async function sendGenerationPrompt(rawUserText: string, stylePatchOverride?: St
   setMascotMood("working");
 
   const presentationContext = await readPresentationSafe();
+  let finalPatch = effectivePatch;
+  if (presentationContext && !ignoreDetectedPptEdits) {
+    const captured = extractDirectPowerPointEdits(
+      presentationContext,
+      resolveStyleConfig(effectivePatch),
+    );
+    if (captured.hasEdits) {
+      finalPatch = { ...effectivePatch, ...captured.patch };
+      styleOverrides = { ...styleOverrides, ...captured.patch };
+      renderer.setStyle(resolveStyleConfig(finalPatch));
+      refreshSyncedStyleStrip();
+      pptEditsPill.hidden = false;
+      pptEditsText.textContent = `Picked up PowerPoint edits: ${captured.summaryItems.join(", ")}`;
+    } else {
+      pptEditsPill.hidden = true;
+    }
+  }
+  const finalStyleNotes = syncStyleToPrompt
+    ? buildStylePromptSentence(resolveStyleConfig(finalPatch), {
+        customCanvas: finalPatch.customCanvas,
+        customInk: finalPatch.customInk,
+        customAccent: finalPatch.customAccent,
+        customTitleColor: finalPatch.customTitleColor,
+        customCardColor: finalPatch.customCardColor,
+        customHeadingFont: finalPatch.customHeadingFont,
+        customBodyFont: finalPatch.customBodyFont,
+        customMonoFont: finalPatch.customMonoFont,
+      })
+    : undefined;
+  const finalPrompt = finalStyleNotes ? `${userText}\n\n${finalStyleNotes}` : userText;
   try {
     const resp = await fetch("/api/prompt", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        prompt: fullPrompt,
+        prompt: finalPrompt,
         mode: "direct",
-        activeStyleId: effectivePatch.presetId ?? previewedStyleId,
-        stylePatch: effectivePatch,
-        styleNotes,
+        activeStyleId: finalPatch.presetId ?? previewedStyleId,
+        stylePatch: finalPatch,
+        styleNotes: finalStyleNotes,
         requestedSlideCount,
         brief: lockedBrief,
         currentSource: lastGeneratedSource || undefined,
@@ -1805,15 +1884,113 @@ function bindEvents(): void {
   });
   fontPrevBtn.addEventListener("click", () => {
     const idx = Math.max(0, TYP_IDS.indexOf(currentStyleConfig().typography.id));
-    styleOverrides = { ...styleOverrides, typographyId: TYP_IDS[(idx - 1 + TYP_IDS.length) % TYP_IDS.length] };
+    styleOverrides = {
+      ...styleOverrides,
+      typographyId: TYP_IDS[(idx - 1 + TYP_IDS.length) % TYP_IDS.length],
+      customHeadingFont: undefined,
+      customBodyFont: undefined,
+      customMonoFont: undefined,
+    };
     refreshPreviewAll();
     void pushPreviewSlidesToPowerPoint(currentStyleConfig());
   });
   fontNextBtn.addEventListener("click", () => {
     const idx = Math.max(0, TYP_IDS.indexOf(currentStyleConfig().typography.id));
-    styleOverrides = { ...styleOverrides, typographyId: TYP_IDS[(idx + 1) % TYP_IDS.length] };
+    styleOverrides = {
+      ...styleOverrides,
+      typographyId: TYP_IDS[(idx + 1) % TYP_IDS.length],
+      customHeadingFont: undefined,
+      customBodyFont: undefined,
+      customMonoFont: undefined,
+    };
     refreshPreviewAll();
     void pushPreviewSlidesToPowerPoint(currentStyleConfig());
+  });
+  customPalApplyBtn.addEventListener("click", () => {
+    const name = customPalName.value.trim() || "Custom Palette";
+    const pal = registerCustomPalette({
+      name,
+      canvasLight: customPalCanvas.value,
+      surface: customPalSurface.value,
+      ink: customPalInk.value,
+      accent: customPalAccent.value,
+    });
+    try {
+      const existing = JSON.parse(localStorage.getItem(CUSTOM_PALETTES_KEY) || "[]") as unknown[];
+      const filtered = (Array.isArray(existing) ? existing : []).filter(
+        (x) => (x as { id?: string })?.id !== pal.id,
+      );
+      filtered.push({
+        id: pal.id,
+        name: pal.name,
+        canvasLight: pal.canvasLight,
+        surface: pal.surface,
+        ink: pal.ink,
+        accent: pal.accent,
+      });
+      localStorage.setItem(CUSTOM_PALETTES_KEY, JSON.stringify(filtered));
+    } catch {
+      // ignore storage errors
+    }
+    styleOverrides = {
+      ...styleOverrides,
+      paletteId: pal.id,
+      customCanvas: undefined,
+      customInk: undefined,
+      customAccent: undefined,
+      customCardColor: undefined,
+      customTitleColor: undefined,
+    };
+    refreshPreviewAll();
+    void pushPreviewSlidesToPowerPoint(currentStyleConfig());
+    setStatus(`Saved & applied custom palette "${pal.name}".`);
+  });
+  customFontApplyBtn.addEventListener("click", () => {
+    const h = customFontHeading.value.trim();
+    const b = customFontBody.value.trim();
+    const m = customFontMono.value.trim();
+    if (!h && !b && !m) {
+      setStatus("Enter at least one font name (heading, body, or mono).");
+      return;
+    }
+    try {
+      localStorage.setItem(CUSTOM_FONTS_KEY, JSON.stringify({ heading: h, body: b, mono: m }));
+    } catch {
+      // ignore storage errors
+    }
+    styleOverrides = {
+      ...styleOverrides,
+      customHeadingFont: h || undefined,
+      customBodyFont: b || undefined,
+      customMonoFont: m || undefined,
+    };
+    refreshPreviewAll();
+    void pushPreviewSlidesToPowerPoint(currentStyleConfig());
+    setStatus(`Applied custom fonts (${h || "preset"} + ${b || "preset"}).`);
+  });
+  customFontResetBtn.addEventListener("click", () => {
+    customFontHeading.value = "";
+    customFontBody.value = "";
+    customFontMono.value = "";
+    try {
+      localStorage.removeItem(CUSTOM_FONTS_KEY);
+    } catch {
+      // ignore
+    }
+    styleOverrides = {
+      ...styleOverrides,
+      customHeadingFont: undefined,
+      customBodyFont: undefined,
+      customMonoFont: undefined,
+    };
+    refreshPreviewAll();
+    void pushPreviewSlidesToPowerPoint(currentStyleConfig());
+    setStatus("Reset to preset font pairing.");
+  });
+  pptEditsIgnore.addEventListener("click", () => {
+    ignoreDetectedPptEdits = true;
+    pptEditsPill.hidden = true;
+    setStatus("Ignored detected PowerPoint edits for this run.");
   });
   syncStyleToggle.addEventListener("change", () => {
     syncStyleToPrompt = syncStyleToggle.checked;
@@ -1952,6 +2129,7 @@ function bindEvents(): void {
 }
 
 async function init(): Promise<void> {
+  loadSavedCustomBrandAssets();
   bindEvents();
   updateMcpSnippets();
   syncEnginePanels();

@@ -25,6 +25,11 @@ export interface ShapeSnapshot {
   height: number;
   text?: string;
   tableValues?: string[][];
+  fillColor?: string;
+  fontName?: string;
+  fontSize?: number;
+  fontColor?: string;
+  fontBold?: boolean;
   isOpenUI: boolean;
   groupChildren?: ShapeSnapshot[];
 }
@@ -33,6 +38,7 @@ export interface SlideSnapshot {
   index: number;
   id: string;
   selected: boolean;
+  backgroundColor?: string;
   shapes: ShapeSnapshot[];
   exportedBase64?: string;
   imageBase64?: string;
@@ -1505,6 +1511,11 @@ export class OfficePowerPointDriver implements PowerPointDriver {
             if (tc.tf.hasText) {
               const tr = tc.tf.textRange;
               tr.load("text");
+              try {
+                tr.font.load("name,size,color,bold");
+              } catch {
+                // Font sub-properties optional on older hosts
+              }
               textRangesToLoad.push({ idx: tc.idx, tr });
             }
           } catch {
@@ -1516,9 +1527,45 @@ export class OfficePowerPointDriver implements PowerPointDriver {
             await context.sync();
             for (const item of textRangesToLoad) {
               shapeSnaps[item.idx].text = item.tr.text;
+              try {
+                const f = item.tr.font;
+                if (f?.name) shapeSnaps[item.idx].fontName = f.name;
+                if (typeof f?.size === "number") shapeSnaps[item.idx].fontSize = Math.round(f.size * 10) / 10;
+                if (f?.color) shapeSnaps[item.idx].fontColor = f.color;
+                if (typeof f?.bold === "boolean") shapeSnaps[item.idx].fontBold = f.bold;
+              } catch {
+                // Optional
+              }
             }
           } catch {
             // ignore partial read failure
+          }
+        }
+
+        // Batch-read solid fill colors on card/metric/callout/accent shapes (catches direct user PowerPoint edits!)
+        const fillChecks: Array<{ idx: number; fill: PowerPoint.ShapeFill }> = [];
+        for (let sIdx = 0; sIdx < items.length; sIdx++) {
+          const nm = shapeSnaps[sIdx].name;
+          if (/(card-bg|metric-bg|callout-bg|kicker-bar|kicker-pill|accent-bar|metric-bar)(-\d+)?$/i.test(nm)) {
+            try {
+              const f = items[sIdx].fill;
+              f.load("foregroundColor");
+              fillChecks.push({ idx: sIdx, fill: f });
+            } catch {
+              // Optional
+            }
+          }
+        }
+        if (fillChecks.length > 0) {
+          try {
+            await context.sync();
+            for (const fc of fillChecks) {
+              if (fc.fill.foregroundColor) {
+                shapeSnaps[fc.idx].fillColor = fc.fill.foregroundColor;
+              }
+            }
+          } catch {
+            // Optional across hosts
           }
         }
 
@@ -1526,10 +1573,27 @@ export class OfficePowerPointDriver implements PowerPointDriver {
           shapeSnaps[gc.idx] = await this.snapshotShape(context, gc.sh);
         }
 
+        let slideBgColor: string | undefined;
+        try {
+          const bgFill = (
+            slide as unknown as {
+              background?: { fill?: { load?: (p: string) => void; foregroundColor?: string } };
+            }
+          ).background?.fill;
+          if (bgFill && typeof bgFill.load === "function") {
+            bgFill.load("foregroundColor");
+            await context.sync();
+            if (bgFill.foregroundColor) slideBgColor = bgFill.foregroundColor;
+          }
+        } catch {
+          // Optional (PowerPointApi 1.10+)
+        }
+
         const slideSnap: SlideSnapshot = {
           index: i,
           id: slide.id,
           selected: isSelected,
+          backgroundColor: slideBgColor,
           shapes: shapeSnaps,
         };
 

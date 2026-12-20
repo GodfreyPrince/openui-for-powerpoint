@@ -305,6 +305,20 @@
                   </div>
                   <button type="button" id="palette-next-btn" class="icon-btn" aria-label="Next color palette">›</button>
                 </div>
+                <details id="custom-palette-details" class="collapsible custom-builder">
+                  <summary>+ Add your own color palette</summary>
+                  <div class="collapsible-body">
+                    <p class="helper-text">Presets are only starting points — save your own brand palette and reuse it anytime.</p>
+                    <input id="custom-pal-name" type="text" placeholder="Palette name (e.g. Acme Brand)" />
+                    <div class="custom-color-grid">
+                      <label class="color-chip-field"><span>Canvas</span><input id="custom-pal-canvas" type="color" value="#FFF8EE" /></label>
+                      <label class="color-chip-field"><span>Surface</span><input id="custom-pal-surface" type="color" value="#F2E6D5" /></label>
+                      <label class="color-chip-field"><span>Ink</span><input id="custom-pal-ink" type="color" value="#171412" /></label>
+                      <label class="color-chip-field"><span>Accent</span><input id="custom-pal-accent" type="color" value="#D9480F" /></label>
+                    </div>
+                    <button type="button" id="custom-pal-apply-btn" class="btn-secondary btn-full">Save &amp; Apply Palette</button>
+                  </div>
+                </details>
               </div>
 
               <div class="carousel-divider"></div>
@@ -321,6 +335,21 @@
                   </div>
                   <button type="button" id="font-next-btn" class="icon-btn" aria-label="Next font palette">›</button>
                 </div>
+                <details id="custom-font-details" class="collapsible custom-builder">
+                  <summary>+ Use your own fonts</summary>
+                  <div class="collapsible-body">
+                    <p class="helper-text">Enter any font installed on your computer (e.g. Montserrat, Playfair Display, Inter, Space Grotesk).</p>
+                    <div class="custom-font-grid">
+                      <input id="custom-font-heading" type="text" placeholder="Heading font (e.g. Montserrat)" />
+                      <input id="custom-font-body" type="text" placeholder="Body font (e.g. Inter)" />
+                      <input id="custom-font-mono" type="text" placeholder="Mono font (optional, e.g. Consolas)" />
+                    </div>
+                    <div class="action-row">
+                      <button type="button" id="custom-font-reset-btn" class="btn-secondary">Reset</button>
+                      <button type="button" id="custom-font-apply-btn" class="btn-secondary">Apply Fonts</button>
+                    </div>
+                  </div>
+                </details>
               </div>
             </div>
 
@@ -335,7 +364,7 @@
               </div>
               <p id="synced-style-preview" class="synced-preview"></p>
               <p class="helper-text">
-                These presets are starting points — you can also customize any element, color, or font directly in your prompt.
+                You're free to add your own fonts, custom color palettes, or edit shapes directly inside PowerPoint — Generate picks up and honors all of them.
               </p>
             </div>
 
@@ -360,6 +389,10 @@
                 <span id="gen-style-text" class="strip-text"></span>
               </div>
               <button type="button" id="gen-style-edit-btn" class="link-btn">Change</button>
+            </div>
+            <div id="ppt-edits-pill" class="locked-pill" hidden>
+              <span id="ppt-edits-text"></span>
+              <button type="button" id="ppt-edits-ignore" class="link-btn">Ignore</button>
             </div>
 
             <!-- Main Content Prompt Composer -->
@@ -486,6 +519,9 @@
                     <input type="color" id="fb-element-color" class="color-swatch-input" value="#E04819" aria-label="Feedback element color" />
                     <button type="button" id="fb-element-apply-btn" class="btn-secondary btn-sm">Add</button>
                   </div>
+                  <p class="helper-text">
+                    Want your own font family or custom color palette? Add them in Preview or describe them right in Feedback above.
+                  </p>
                 </div>
               </details>
 
