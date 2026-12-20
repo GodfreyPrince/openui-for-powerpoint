@@ -21,10 +21,10 @@ import {
 export const STYLE_PREVIEW_DECK = [
   "root = Stack([s1, s2, s3, s4])",
   's1 = Stack([t1, c1], "vertical", "Cover", "dark", "SAMPLE PREVIEW")',
-  't1 = Title("Northwind Co. Quarterly Review", "Live preview of typography, colors, spacing, and slide framing.")',
+  't1 = Title("Acme Corp Quarterly Review", "Live preview of typography, colors, spacing, and slide framing.")',
   'c1 = Callout("Every slide adapts margins, rules, borders, and accent marks together.", "Style Preview", "info")',
   's2 = Stack([t2, kpis, kpiNote], "vertical", "Metrics", "light", "KEY METRICS")',
-  't2 = Title("Revenue rose 14% while fulfillment stayed ahead of target", "Northwind Co. · Q4 regional snapshot")',
+  't2 = Title("Revenue rose 14% while fulfillment stayed ahead of target", "Acme Corp · Q4 regional snapshot")',
   'kpis = Stack([m1, m2, m3, m4], "horizontal")',
   'm1 = Metric("Revenue", "$12.4M", "+14% YoY", "up")',
   'm2 = Metric("Gross Margin", "46%", "+3pp YoY", "up")',
@@ -37,7 +37,7 @@ export const STYLE_PREVIEW_DECK = [
   'barNote = Callout("Accent color highlights the peak bar; muted tone grounds prior months.", "Chart Hierarchy", "warning")',
   's4 = Stack([t4, tbl], "vertical", "Table", "light", "COMPARISON")',
   't4 = Title("All four regional hubs outperformed annual margin goals")',
-  'tbl = Table(["Region", "Share", "Margin", "On-Time"], [["North Hub", "34%", "49%", "98%"], ["West Hub", "29%", "47%", "97%"], ["Central Hub", "22%", "44%", "96%"], ["East Hub", "15%", "43%", "95%"]], "Sample placeholder data — Northwind Co.")',
+  'tbl = Table(["Region", "Share", "Margin", "On-Time"], [["North Hub", "34%", "49%", "98%"], ["West Hub", "29%", "47%", "97%"], ["Central Hub", "22%", "44%", "96%"], ["East Hub", "15%", "43%", "95%"]], "Sample placeholder data — Acme Corp")',
 ].join("\n");
 
 export interface StyleAnatomySpec {

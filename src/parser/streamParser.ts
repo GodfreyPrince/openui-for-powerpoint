@@ -65,10 +65,10 @@ export function getSystemPrompt(activeStyle?: StylePreset): string {
         'takeaways = List(["Connect any local CLI or MCP agent with zero API keys.", "Switch visual styles, palettes, and fonts in one click.", "Edit every shape, table cell, and chart directly in PowerPoint."], true)',
       ].join("\n"),
       [
-        '@plan: ["Northwind Q4 performance", "Regional hub benchmarks"]',
+        '@plan: ["Acme Corp Q4 performance", "Regional hub benchmarks"]',
         "root = Stack([s1, s2])",
         's1 = Stack([t1, kpis, insight], "vertical", "KPIs", "light", "PERFORMANCE")',
-        't1 = Title("Northwind Co. lifted revenue 14% while improving delivery", "Quarterly regional snapshot · sample figures")',
+        't1 = Title("Acme Corp lifted revenue 14% while improving delivery", "Quarterly regional snapshot · sample figures")',
         'kpis = Stack([m1, m2, m3, m4], "horizontal")',
         'm1 = Metric("Revenue", "$12.4M", "+14% YoY", "up")',
         'm2 = Metric("Gross Margin", "46%", "+3pp YoY", "up")',
@@ -77,7 +77,7 @@ export function getSystemPrompt(activeStyle?: StylePreset): string {
         'insight = Callout("Balancing regional warehouse inventory cut late shipments without increasing freight spend.", "Key Driver", "success")',
         's2 = Stack([t2, tbl], "vertical", "Benchmarks", "dark", "REGIONAL VIEW")',
         't2 = Title("All four regional hubs exceeded annual margin targets")',
-        'tbl = Table(["Region", "Share", "Margin", "On-Time"], [["North Hub", "34%", "49%", "98%"], ["West Hub", "29%", "47%", "97%"], ["Central Hub", "22%", "44%", "96%"], ["East Hub", "15%", "43%", "95%"]], "Sample placeholder data — Northwind Co.")',
+        'tbl = Table(["Region", "Share", "Margin", "On-Time"], [["North Hub", "34%", "49%", "98%"], ["West Hub", "29%", "47%", "97%"], ["Central Hub", "22%", "44%", "96%"], ["East Hub", "15%", "43%", "95%"]], "Sample placeholder data — Acme Corp")',
       ].join("\n"),
     ],
   });
@@ -103,7 +103,7 @@ export function getSingleSlideSystemPrompt(activeStyle?: StylePreset): string {
       [
         "root = Stack([s1])",
         's1 = Stack([t1, kpis, driver], "vertical", "Quarterly Metrics", "light", "KEY RESULTS")',
-        't1 = Title("Northwind Co. grew quarterly revenue 14% across four hubs", "Sample placeholder snapshot · Q4 review")',
+        't1 = Title("Acme Corp grew quarterly revenue 14% across four hubs", "Sample placeholder snapshot · Q4 review")',
         'kpis = Stack([m1, m2, m3, m4], "horizontal")',
         'm1 = Metric("Revenue", "$12.4M", "+14% YoY", "up")',
         'm2 = Metric("Gross Margin", "46%", "+3pp YoY", "up")',
