@@ -120,6 +120,20 @@ describe("Icons, style-faithful decor SVGs, sharp brutalist geometry & contrast"
     expect(s1.shapes.some((s) => s.kind === "svg" && s.id.includes("card-icon"))).toBe(true);
   });
 
+  it("keeps risograph-zine on halftone & CMYK registration decor instead of sketchbook spiral rings", () => {
+    const risoStyle = resolveStyleConfig({ presetId: "risograph-zine" });
+    const risoSvg = buildSlideDecorSvg({
+      slideIndex: 1,
+      isCover: false,
+      dark: false,
+      style: risoStyle,
+    });
+    expect(risoSvg).toBeTruthy();
+    expect(risoSvg!).toContain("#FF48B0");
+    expect(risoSvg!).toContain("#0078BF");
+    expect(risoSvg!).not.toContain('cx="14"');
+  });
+
   it("registers external design MCP servers including neobrutalism and boldkit", () => {
     const ids = DESIGN_MCP_SERVERS.map((s) => s.id);
     expect(ids).toContain("neobrutalism");

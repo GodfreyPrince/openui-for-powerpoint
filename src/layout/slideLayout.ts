@@ -1849,11 +1849,11 @@ function renderNode(
           markType !== "none" &&
           (era.sketchRoughness > 0 || comp === "brutalist-poster" || comp === "gumroad-pop")
         ) {
-          const markW = Math.min(width * 0.62, Math.max(120, text.length * 13));
+          const markW = Math.min(width * 0.78, Math.max(120, text.length * 16.5));
           const markSvg = buildStandaloneRoughEmphasisSvg(
             markType,
             markW,
-            markType === "highlight" ? 26 : 10,
+            markType === "highlight" ? 28 : 10,
             ctx.dark ? pal.accentBright : pal.accent,
             `${ctx.style.presetId}-t-${builder.slideIndex}`,
           );
@@ -3310,9 +3310,12 @@ function renderNode(
       const boxW = isBrutal ? Math.max(40, width - 4) : width;
       const boxH = isBrutal ? Math.max(40, cardH - 4) : cardH;
 
+      const lcBoxKind = brutalBoxKind(ctx.style);
+      const lcRadius = brutalCornerRadius(ctx.style);
       if (isBrutal) {
         builder.addShape({
-          kind: "roundedRect",
+          kind: lcBoxKind,
+          cornerRadiusPt: lcRadius,
           id: builder.nextId("linechart-shadow"),
           left: left + 4,
           top: top + 4,
@@ -3323,7 +3326,8 @@ function renderNode(
       }
       if (boxed) {
         builder.addShape({
-          kind: isBrutal ? "roundedRect" : "rect",
+          kind: isBrutal ? lcBoxKind : "rect",
+          cornerRadiusPt: isBrutal ? lcRadius : undefined,
           id: builder.nextId("linechart-bg"),
           left,
           top,
@@ -4101,8 +4105,11 @@ function renderHeroMetricTile(
   const arrow = trend === "up" ? "▲ " : trend === "down" ? "▼ " : "";
 
   if (isBrutal) {
+    const hBoxKind = brutalBoxKind(ctx.style);
+    const hRadius = brutalCornerRadius(ctx.style);
     builder.addShape({
-      kind: "roundedRect",
+      kind: hBoxKind,
+      cornerRadiusPt: hRadius,
       id: builder.nextId("metric-shadow"),
       left: left + 5,
       top: top + 5,
@@ -4111,7 +4118,8 @@ function renderHeroMetricTile(
       fillColor: isGum ? "#000000" : "#140D0A",
     });
     builder.addShape({
-      kind: "roundedRect",
+      kind: hBoxKind,
+      cornerRadiusPt: hRadius,
       id: builder.nextId("metric-bg"),
       left,
       top,

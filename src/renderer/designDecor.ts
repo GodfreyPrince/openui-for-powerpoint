@@ -166,7 +166,7 @@ export function buildSlideDecorSvg(opts: SlideDecorOptions): string | null {
   const seedBase = `${style.presetId}-s${slideIndex}`;
 
   // 1. Sketchbook / Rough.js / PaperCSS / DoodleCSS era
-  if (era.id === "sketchbook" || era.sketchRoughness > 0) {
+  if (era.id === "sketchbook") {
     // Subtle notebook horizontal ruled lines + red left margin line
     for (let y = 78; y < SLIDE_H - 42; y += 28) {
       parts.push(
@@ -185,13 +185,8 @@ export function buildSlideDecorSvg(opts: SlideDecorOptions): string | null {
         `<line x1="6" y1="${y}" x2="14" y2="${y}" stroke="${dark ? "#665E55" : "#8A7F72"}" stroke-width="1.6" opacity="0.55"/>`,
       );
     }
-    // Hand-drawn rough underline/accent doodle in top-right safe area
-    parts.push(sketchDoodleGroup(SLIDE_W - 118, 22, dark ? pal.inkOnDark : pal.ink, pal.accent, seedBase));
-    if (isCover) {
-      parts.push(
-        roughEmphasisPaths("highlight", 52, 128, 340, 26, pal.accentSoft || pal.accent, `${seedBase}-cov-hl`),
-      );
-    }
+    // Hand-drawn rough underline/accent doodle in top-right safe area (clear of watermark)
+    parts.push(sketchDoodleGroup(SLIDE_W - 198, 24, dark ? pal.inkOnDark : pal.ink, pal.accent, seedBase));
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${SLIDE_W}" height="${SLIDE_H}" viewBox="0 0 ${SLIDE_W} ${SLIDE_H}">${parts.join("")}</svg>`;
   }
 
@@ -220,7 +215,7 @@ export function buildSlideDecorSvg(opts: SlideDecorOptions): string | null {
     } else {
       const kinds: BoldKitBadgeKind[] = ["burst", "star", "daisy", "sparkle"];
       const kind = kinds[slideIndex % kinds.length];
-      parts.push(stickerGroup(kind, SLIDE_W - 134, 30, 34, badgeFill, badgeStroke, -8));
+      parts.push(stickerGroup(kind, SLIDE_W - 178, 26, 30, badgeFill, badgeStroke, -8));
       parts.push(
         halftoneCornerSvg(
           SLIDE_W - 22,
