@@ -135,7 +135,7 @@ export function computeAnatomyPins(
     targetRect: { left: 0, top: 0, width: Math.max(14, spacing.marginX), height: SLIDE_HEIGHT },
   });
 
-  // 2. Title Text
+  // 2. Title Text (point to right edge of title frame so letters stay clean)
   const headingShape =
     slide.shapes.find((s) => s.kind === "textbox" && s.id.includes("title")) ??
     [...slide.shapes]
@@ -143,10 +143,14 @@ export function computeAnatomyPins(
       .sort((a, b) => b.fontSize - a.fontSize)[0];
   if (headingShape) {
     const hSize = headingShape.kind === "textbox" ? Math.round(headingShape.fontSize) : 28;
+    const estW =
+      headingShape.kind === "textbox"
+        ? Math.min(headingShape.width - 10, Math.max(120, Math.round(headingShape.text.split("\n")[0].length * hSize * 0.56)))
+        : headingShape.width * 0.72;
     rawPins.push({
       elementId: "title",
-      tx: clamp(Math.round(headingShape.left + headingShape.width * 0.72), 24, SLIDE_WIDTH - 24),
-      ty: clamp(Math.round(headingShape.top + 18), 52, SLIDE_HEIGHT - 60),
+      tx: clamp(Math.round(headingShape.left + Math.min(headingShape.width - 10, estW + 10)), 24, SLIDE_WIDTH - 24),
+      ty: clamp(Math.round(headingShape.top + 10), 48, SLIDE_HEIGHT - 64),
       label: `Title Text · ${style.typography.headingFont} ${hSize}pt`,
       tweakPrompt: "Change title text font to ",
       targetRect: {
@@ -158,7 +162,7 @@ export function computeAnatomyPins(
     });
   }
 
-  // 3. Subtitle & Body (prefer true subtitle/body over kicker badge)
+  // 3. Subtitle & Body (prefer true subtitle/body over kicker badge; target right end of line)
   const bodyShape =
     slide.shapes.find((s) => s.kind === "textbox" && s.id.includes("subtitle")) ??
     slide.shapes.find((s) => s.kind === "textbox" && s.id.includes("callout-text")) ??
@@ -166,10 +170,15 @@ export function computeAnatomyPins(
     slide.shapes.find((s) => s.kind === "textbox" && s.id.includes("kicker")) ??
     headingShape;
   if (bodyShape) {
+    const bSize = bodyShape.kind === "textbox" ? bodyShape.fontSize : 14;
+    const estBodyEnd =
+      bodyShape.kind === "textbox"
+        ? Math.min(bodyShape.width - 14, Math.max(96, Math.round(bodyShape.text.split("\n")[0].length * bSize * 0.50)))
+        : bodyShape.width * 0.65;
     rawPins.push({
       elementId: "subtitle",
-      tx: clamp(Math.round(bodyShape.left + bodyShape.width * 0.32), 24, SLIDE_WIDTH - 32),
-      ty: clamp(Math.round(bodyShape.top + Math.min(18, bodyShape.height * 0.5)), 56, SLIDE_HEIGHT - 64),
+      tx: clamp(Math.round(bodyShape.left + estBodyEnd + 10), 24, SLIDE_WIDTH - 24),
+      ty: clamp(Math.round(bodyShape.top + Math.min(11, bodyShape.height * 0.45)), 56, SLIDE_HEIGHT - 64),
       label: `Subtitle & Body · ${style.typography.bodyFont}`,
       tweakPrompt: "Change subtitle and body text to ",
       targetRect: {
@@ -181,7 +190,7 @@ export function computeAnatomyPins(
     });
   }
 
-  // 4. Surface Card
+  // 4. Surface Card (only pin when a real card/metric/callout surface exists; point to top-right frame corner)
   const surfaceShape = slide.shapes.find(
     (s) =>
       s.id.includes("metric-bg") ||
@@ -193,8 +202,8 @@ export function computeAnatomyPins(
   if (surfaceShape) {
     rawPins.push({
       elementId: "surface",
-      tx: clamp(Math.round(surfaceShape.left + Math.min(surfaceShape.width * 0.48, 120)), 24, SLIDE_WIDTH - 24),
-      ty: clamp(Math.round(surfaceShape.top + Math.min(surfaceShape.height * 0.5, 68)), 64, SLIDE_HEIGHT - 64),
+      tx: clamp(Math.round(surfaceShape.left + surfaceShape.width - 14), 24, SLIDE_WIDTH - 24),
+      ty: clamp(Math.round(surfaceShape.top + Math.min(12, surfaceShape.height * 0.2)), 64, SLIDE_HEIGHT - 60),
       label: `Surface Card · ${geometrySummary(style)}`,
       tweakPrompt: "Change surface cards and borders to ",
       targetRect: {
@@ -204,22 +213,15 @@ export function computeAnatomyPins(
         height: Math.min(SLIDE_HEIGHT, surfaceShape.height + 6),
       },
     });
-  } else {
-    rawPins.push({
-      elementId: "surface",
-      tx: Math.round(SLIDE_WIDTH * 0.3),
-      ty: 342,
-      label: `Surface Card · ${geometrySummary(style)}`,
-      tweakPrompt: "Change surface cards and borders to ",
-    });
   }
 
-  // 5. Accent Bar / Title Mark
+  // 5. Accent Bar / Title Mark (target left edge/bar, clear of kicker label text)
   const accentShape =
     slide.shapes.find(
       (s) =>
         s.id.includes("accent-bar") ||
         s.id.includes("accent-block") ||
+        s.id.includes("kicker-bar") ||
         s.id.includes("title-emphasis") ||
         s.id.includes("kicker"),
     ) ?? slide.shapes.find((s) => s.kind !== "svg") ?? slide.shapes[0];
@@ -228,8 +230,8 @@ export function computeAnatomyPins(
       style.emphasisMark && style.emphasisMark !== "none" ? ` · ${style.emphasisMark}` : "";
     rawPins.push({
       elementId: "accent",
-      tx: clamp(Math.round(accentShape.left + Math.min(24, accentShape.width * 0.5)), 24, SLIDE_WIDTH - 24),
-      ty: clamp(Math.round(accentShape.top + Math.min(10, accentShape.height * 0.5)), 48, SLIDE_HEIGHT - 60),
+      tx: clamp(Math.round(accentShape.left + Math.min(8, accentShape.width * 0.35)), 24, SLIDE_WIDTH - 24),
+      ty: clamp(Math.round(accentShape.top + Math.min(4, accentShape.height * 0.3)), 46, SLIDE_HEIGHT - 60),
       label: `Accent Bar · ${style.palette.accent}${markNote}`,
       tweakPrompt: "Change accent bar color to ",
       targetRect: {
@@ -241,17 +243,20 @@ export function computeAnatomyPins(
     });
   }
 
-  // 6. Chart / Table
+  // 6. Chart / Table (only pin when a real chart or table exists on this slide — no floating dot on Slide 1 cover!)
   const tableShape = slide.shapes.find((s) => s.kind === "table");
-  const barShape = slide.shapes.find(
+  const barShapes = slide.shapes.filter(
     (s) => s.id.includes("bar-fill-") || s.id.includes("bar-sketch-"),
   );
+  const barShape = barShapes[barShapes.length - 1];
+  const lineDotShapes = slide.shapes.filter((s) => s.id.includes("line-dot-"));
+  const lineDot = lineDotShapes[lineDotShapes.length - 1];
   if (tableShape) {
     const ruleLabel = tableShape.tableStyle?.minimalRules ? "Hairline rules" : "Bordered matrix";
     rawPins.push({
       elementId: "chart",
-      tx: clamp(Math.round(tableShape.left + tableShape.width * 0.62), 24, SLIDE_WIDTH - 24),
-      ty: clamp(Math.round(tableShape.top + 30), 64, SLIDE_HEIGHT - 60),
+      tx: clamp(Math.round(tableShape.left + tableShape.width - 20), 24, SLIDE_WIDTH - 24),
+      ty: clamp(Math.round(tableShape.top + 14), 64, SLIDE_HEIGHT - 60),
       label: `Data Table · ${ruleLabel}`,
       tweakPrompt: "Change chart and table style to ",
       targetRect: {
@@ -266,7 +271,7 @@ export function computeAnatomyPins(
     rawPins.push({
       elementId: "chart",
       tx: clamp(Math.round(barShape.left + barShape.width / 2), 24, SLIDE_WIDTH - 24),
-      ty: clamp(Math.round(barShape.top + 14), 64, SLIDE_HEIGHT - 60),
+      ty: clamp(Math.round(barShape.top + 8), 64, SLIDE_HEIGHT - 60),
       label: `Data Chart · ${style.palette.accent}`,
       tweakPrompt: "Change chart and table colors to ",
       targetRect: {
@@ -276,13 +281,20 @@ export function computeAnatomyPins(
         height: Math.min(SLIDE_HEIGHT, chartCard.height + 6),
       },
     });
-  } else {
+  } else if (lineDot) {
+    const chartCard = slide.shapes.find((s) => s.id.includes("linechart-card")) ?? lineDot;
     rawPins.push({
       elementId: "chart",
-      tx: Math.min(SLIDE_WIDTH - 40, SLIDE_WIDTH - spacing.marginX - 24),
-      ty: SLIDE_HEIGHT - 62,
-      label: `Chart & Table · ${style.palette.accent}`,
-      tweakPrompt: "Change chart and table accent to ",
+      tx: clamp(Math.round(lineDot.left + lineDot.width / 2), 24, SLIDE_WIDTH - 24),
+      ty: clamp(Math.round(lineDot.top + lineDot.height / 2), 64, SLIDE_HEIGHT - 60),
+      label: `Line Chart · ${style.palette.accent}`,
+      tweakPrompt: "Change chart and table colors to ",
+      targetRect: {
+        left: Math.max(0, chartCard.left - 3),
+        top: Math.max(0, chartCard.top - 3),
+        width: Math.min(SLIDE_WIDTH, chartCard.width + 6),
+        height: Math.min(SLIDE_HEIGHT, chartCard.height + 6),
+      },
     });
   }
 
@@ -294,8 +306,8 @@ export function computeAnatomyPins(
     title: `Title Text · ${style.typography.headingFont}`,
     subtitle: `Subtitle & Body · ${style.typography.bodyFont}`,
     margin: `Footer & Margin · ${spacing.marginX}pt`,
-    surface: `Surface Card`,
-    chart: tableShape ? `Data Table` : barShape ? `Data Chart` : `Chart & Table`,
+    surface: `Surface · ${geometrySummary(style)}`,
+    chart: tableShape ? `Data Table` : barShape ? `Data Chart` : lineDot ? `Line Chart` : `Chart & Table`,
   };
   const slotX = [14, Math.round(SLIDE_WIDTH / 2), SLIDE_WIDTH - 14];
 

@@ -124,6 +124,7 @@ describe("Icons, style-faithful decor SVGs, sharp brutalist geometry & contrast"
 
   it("keeps risograph-zine on halftone & CMYK registration decor instead of sketchbook spiral rings", () => {
     const risoStyle = resolveStyleConfig({ presetId: "risograph-zine" });
+    expect(risoStyle.eraId).toBe("riso");
     const risoSvg = buildSlideDecorSvg({
       slideIndex: 1,
       isCover: false,
@@ -134,6 +135,22 @@ describe("Icons, style-faithful decor SVGs, sharp brutalist geometry & contrast"
     expect(risoSvg!).toContain("#FF48B0");
     expect(risoSvg!).toContain("#0078BF");
     expect(risoSvg!).not.toContain('cx="14"');
+
+    // Risograph cards, steps, and charts must NOT emit Rough.js sketchbook doodles
+    const src = [
+      'root = Stack([s1, s2])',
+      's1 = Stack([t1, c1, st1], "vertical", "Pillars", "light", "ZINE")',
+      't1 = Title("Sharp Offset Print", "Clean CMYK plates")',
+      'c1 = Card("Layering", "Translucent ink registration.", [], true)',
+      'st1 = Steps(["Ink", "Align", "Print"])',
+      's2 = Stack([t2, ch2], "vertical", "Data", "light", "NUMBERS")',
+      't2 = Title("Clean Chart Bars", "Crisp edges")',
+      'ch2 = BarChart(["Q1", "Q2", "Q3"], [10, 20, 30], "Runs", "")',
+    ].join("\n");
+    const deck = layoutDeck(parseDeck(src).root, risoStyle);
+    for (const sl of deck.slides) {
+      expect(sl.shapes.some((s) => /(-rough|-sketch|sketch-badge)/i.test(s.id))).toBe(false);
+    }
   });
 
   it("emits risograph KPI/callout icons, hero KPI icon, and enforces back/front layer metadata across all 24 presets", () => {
@@ -285,7 +302,9 @@ describe("Icons, style-faithful decor SVGs, sharp brutalist geometry & contrast"
       expect(hi.borderDash).toBe(true);
     }
     const pins = shapes.filter((s) => s.kind === "svg" && s.id.includes("-anatomy-pin-"));
-    expect(pins.length).toBe(6);
+    // Card-only slide skips "chart" pin (no floating dot over empty chrome!)
+    expect(pins.length).toBe(5);
+    expect(pins.some((p) => p.id.endsWith("-pin-chart"))).toBe(false);
     for (const pin of pins) {
       expect(pin.kind === "svg" && pin.layer).toBe("front");
       expect(pin.left).toBeGreaterThanOrEqual(0);
@@ -298,5 +317,21 @@ describe("Icons, style-faithful decor SVGs, sharp brutalist geometry & contrast"
         expect(pin.svg).toContain("<polygon points=");
       }
     }
+
+    // Slide with a real chart emits the Data Chart pin too
+    const chartDeck = layoutDeck(
+      parseDeck(
+        [
+          'root = Stack([s1])',
+          's1 = Stack([t1, ch1], "vertical", "Chart", "light", "DATA")',
+          't1 = Title("Revenue Momentum", "H2 expansion")',
+          'ch1 = BarChart(["Q1", "Q2", "Q3"], [12, 18, 25], "Sales", "")',
+        ].join("\n"),
+      ).root,
+      style,
+    );
+    const chartShapes = buildAnatomyShapeSpecs(chartDeck.slides[0], style, "chart");
+    expect(chartShapes.some((s) => s.id.endsWith("-anatomy-pin-chart"))).toBe(true);
+    expect(chartShapes.some((s) => s.id.endsWith("-anatomy-highlight-chart"))).toBe(true);
   });
 });

@@ -146,8 +146,8 @@ export const STYLE_ERAS: Record<StyleEraId, EraTokens> = {
     strokeWeightPt: 1.25,
     shadowOffsetPt: 4,
     shadowScale: { xs: 1, sm: 2, base: 3, md: 4, lg: 6, xl: 8 },
-    sketchRoughness: 0.4,
-    fillStyle: "hachure",
+    sketchRoughness: 0,
+    fillStyle: "solid",
     pattern: "paper-grain",
   },
   luxury: {
@@ -367,7 +367,7 @@ export const TYPOGRAPHY_PAIRINGS: Record<TypographyId, TypographyTokens> = {
     headingFont: "Impact",
     bodyFont: "Segoe UI",
     monoFont: "Consolas",
-    boldHeadings: true,
+    boldHeadings: false,
   },
   "industrial-mono": {
     id: "industrial-mono",
@@ -383,7 +383,7 @@ export const TYPOGRAPHY_PAIRINGS: Record<TypographyId, TypographyTokens> = {
     headingFont: "Impact",
     bodyFont: "Segoe UI",
     monoFont: "Consolas",
-    boldHeadings: true,
+    boldHeadings: false,
   },
   "terminal-mono": {
     id: "terminal-mono",

@@ -1708,10 +1708,26 @@ function bindEvents(): void {
   previewPrevBtn.addEventListener("click", () => {
     previewSlideIdx = (previewSlideIdx + 3) % 4;
     renderBigPreviewSvg();
+    if (isOfficeHost) {
+      const targetIdx =
+        hoppedStyles.length > 0 && hoppedStyles[activeHopIdx]
+          ? hoppedStyles[activeHopIdx].startSlide + previewSlideIdx
+          : previewSlideIdx;
+      void driver.selectSlide?.(targetIdx);
+      if (showElementLabels) void syncSelectedElementHighlightToPowerPoint();
+    }
   });
   previewNextBtn.addEventListener("click", () => {
     previewSlideIdx = (previewSlideIdx + 1) % 4;
     renderBigPreviewSvg();
+    if (isOfficeHost) {
+      const targetIdx =
+        hoppedStyles.length > 0 && hoppedStyles[activeHopIdx]
+          ? hoppedStyles[activeHopIdx].startSlide + previewSlideIdx
+          : previewSlideIdx;
+      void driver.selectSlide?.(targetIdx);
+      if (showElementLabels) void syncSelectedElementHighlightToPowerPoint();
+    }
   });
   labelElementsToggle.addEventListener("change", () => {
     showElementLabels = labelElementsToggle.checked;

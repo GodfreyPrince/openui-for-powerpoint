@@ -32,4 +32,11 @@ for (const s of sets) {
   fs.writeFileSync(path.join(outDir, `${s.id}.json`), out);
   total += Object.keys(compact).length;
 }
-console.log(`Built ${total} SVG icons across ${sets.length} libraries into public/icons/`);
+const chunkPath = path.join(outDir, "chunk-filled.json");
+let extraInfo = "";
+if (fs.existsSync(chunkPath)) {
+  const chunkCount = Object.keys(JSON.parse(fs.readFileSync(chunkPath, "utf8")).icons || {}).length;
+  total += chunkCount;
+  extraInfo = ` (+${chunkCount} chunk-filled preserved)`;
+}
+console.log(`Built ${total} SVG icons across ${sets.length + (extraInfo ? 1 : 0)} libraries into public/icons/${extraInfo}`);
