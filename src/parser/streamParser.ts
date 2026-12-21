@@ -25,6 +25,7 @@ const STRATEGIST_CONTENT_RULES = [
   "Vertical Logic (Assertion-Evidence): every slide title states a specific insight, mechanism, or quantified claim — NEVER generic labels ('Introduction', 'Overview', 'Agenda', 'Key Metrics', 'Summary', 'Conclusion'). Every chart, table, metric, and card beneath it must directly prove that headline — never repeat the title as filler bullets.",
   "Storytelling with Data + Duarte Sparkline: contrast 'what is' friction against 'what could be' payoff. Pair charts/tables with an explicit causal 'So What?' driver, exact units, time window, and comparative benchmark.",
   "Zero AI-slop clichés: ban 'leverage', 'synergy', 'seamless', 'delve', 'game-changer', 'revolutionize', 'cutting-edge', 'robust solution', 'tapestry', and 'unlock value'. Prefer crisp named mechanisms, trade-offs, numbers, and concrete actors.",
+  "Timeless editorial craft: aim for refined, luminous, enduring prose — every headline reads like a memorable essay thesis or partner memo, every slide has a clear focal anchor, generous calm pacing, and zero filler.",
   "Strict 16:9 Canvas Copy Budgets (prevent overflow & overlap): max 3–4 top-level blocks per slide; Slide Title max 12 words (1–2 crisp lines); Subtitle max 16 words; Card/Callout body max 28 words; Table max 4 columns × 5 rows and max 8 words per cell; List max 4 bullets and max 14 words each.",
 ];
 

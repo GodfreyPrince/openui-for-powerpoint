@@ -2235,6 +2235,7 @@ export async function runGrillTurn(options: {
 
   const grillPrompt = [
     "You are an expert presentation strategist clarifying the user's exact intent BEFORE generating slides.",
+    "Aim to unlock extraordinary, timeless, deeply thoughtful presentations with zero ambiguity.",
     "Evaluate the request on a 0–100 clarity rubric across 5 dimensions (never force content tone based on visual style):",
     "1. Audience & Decision (who watches, what they must decide or feel)",
     "2. Depth & Granularity (high-level overview vs deep operational/technical breakdown)",
@@ -2244,9 +2245,9 @@ export async function runGrillTurn(options: {
     "",
     "Rules:",
     "- Ask ONE sharp, topic-specific question targeting the single biggest gap.",
-    "- Offer 3–4 concrete, distinct options tailored directly to the user's topic (mark your sensible default with '(Recommended)').",
+    "- ALWAYS offer EXACTLY 4 concrete, distinct options tailored directly to the user's topic (mark your sensible default with '(Recommended)'). The UI automatically adds a 5th 'Custom answer…' option.",
     "- Never mention internal frameworks, rubrics, or 'Grill Me'. Keep language warm, plain, and concise.",
-    "- Once clarity is ≥ 90/100 (or after 2–4 user answers), return status='ready' immediately with a concise structured brief.",
+    "- Once clarity is ≥ 90/100 (or after 3–4 user answers), return status='ready' immediately with a concise structured brief.",
     `User answers collected so far: ${userTurns}`,
     "",
     `Original Request: ${options.prompt}`,
@@ -2255,7 +2256,7 @@ export async function runGrillTurn(options: {
     transcript,
     "",
     "Do NOT call any tools, read files, browse, or run commands. Respond with STRICT JSON ONLY (no markdown fences, no prose):",
-    'Either: {"status":"ask","stepLabel":"Short focus area","question":"One crisp question?","options":["(Recommended) Option A","Option B","Option C"]}',
+    'Either: {"status":"ask","stepLabel":"Short focus area","question":"One crisp question?","options":["(Recommended) Option A","Option B","Option C","Option D"]}',
     'Or:     {"status":"ready","summary":"1-line summary of the captured direction","brief":{"audience":"...","goal":"...","depth":"...","framing":"...","narrative":"...","scope":"..."}}',
   ].join("\n");
 

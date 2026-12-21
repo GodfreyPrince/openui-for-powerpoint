@@ -133,6 +133,8 @@ const previewPrevBtn = getEl<HTMLButtonElement>("preview-prev-btn");
 const previewNextBtn = getEl<HTMLButtonElement>("preview-next-btn");
 const previewSlideLabel = getEl<HTMLSpanElement>("preview-slide-label");
 const labelElementsToggle = getEl<HTMLInputElement>("label-elements-toggle");
+const previewUndoBtn = getEl<HTMLButtonElement>("preview-undo-btn");
+const previewResetAllBtn = getEl<HTMLButtonElement>("preview-reset-all-btn");
 const stylePreviewSvg = getEl<HTMLDivElement>("style-preview-svg");
 
 const elementPickerRow = getEl<HTMLDivElement>("element-picker-row");
@@ -168,6 +170,9 @@ const customFontMono = getEl<HTMLInputElement>("custom-font-mono");
 const customFontApplyBtn = getEl<HTMLButtonElement>("custom-font-apply-btn");
 const customFontResetBtn = getEl<HTMLButtonElement>("custom-font-reset-btn");
 
+const scanPptEditsBtn = getEl<HTMLButtonElement>("scan-ppt-edits-btn");
+const userPrefsChips = getEl<HTMLDivElement>("user-prefs-chips");
+const userPrefsNote = getEl<HTMLParagraphElement>("user-prefs-note");
 const pptEditsPill = getEl<HTMLDivElement>("ppt-edits-pill");
 const pptEditsText = getEl<HTMLSpanElement>("ppt-edits-text");
 const pptEditsIgnore = getEl<HTMLButtonElement>("ppt-edits-ignore");
@@ -185,16 +190,20 @@ const slideCountPills = getEl<HTMLDivElement>("slide-count-pills");
 const lockedBriefPill = getEl<HTMLDivElement>("locked-brief-pill");
 const lockedBriefText = getEl<HTMLSpanElement>("locked-brief-text");
 const lockedBriefClear = getEl<HTMLButtonElement>("locked-brief-clear");
-const clarifyBtn = getEl<HTMLButtonElement>("clarify-btn");
 const generateBtn = getEl<HTMLButtonElement>("generate-btn");
 
 const clarifyCard = getEl<HTMLDivElement>("clarify-card");
 const clarifyStepLabel = getEl<HTMLSpanElement>("clarify-step-label");
+const clarifyBackBtn = getEl<HTMLButtonElement>("clarify-back-btn");
 const clarifyQuestion = getEl<HTMLParagraphElement>("clarify-question");
 const clarifyOptions = getEl<HTMLDivElement>("clarify-options");
+const clarifyCustomRow = getEl<HTMLDivElement>("clarify-custom-row");
 const clarifyCustomInput = getEl<HTMLInputElement>("clarify-custom-input");
 const clarifyCustomSend = getEl<HTMLButtonElement>("clarify-custom-send");
 const clarifySkipBtn = getEl<HTMLButtonElement>("clarify-skip-btn");
+const clarifyReview = getEl<HTMLDivElement>("clarify-review");
+const clarifyReviewList = getEl<HTMLDivElement>("clarify-review-list");
+const clarifyConfirmBtn = getEl<HTMLButtonElement>("clarify-confirm-btn");
 
 const progressPanel = getEl<HTMLDivElement>("progress-panel");
 const progressLabel = getEl<HTMLSpanElement>("progress-label");
@@ -269,14 +278,44 @@ let showElementLabels = true;
 let selectedElement: PreviewElementId = "title";
 let syncStyleToPrompt = true;
 let requestedSlideCount: number | "auto" = "auto";
-let hoppedStyles: Array<{ id: string; name: string; startSlide: number; count: number }> = [];
+let hoppedStyles: Array<{
+  id: string;
+  name: string;
+  startSlide: number;
+  count: number;
+  overrides: StylePatchPayload;
+}> = [];
 let activeHopIdx = 0;
 let previewAllRunning = false;
 let previewAllAbort = false;
 
+interface PreviewUndoEntry {
+  presetId: string;
+  overrides: StylePatchPayload;
+  hopIdx: number;
+  coalesceKey?: string;
+  at: number;
+}
+const previewUndoStack: PreviewUndoEntry[] = [];
+const dirtySlideIndices = new Set<number>();
+let previewSyncTimer: ReturnType<typeof setTimeout> | null = null;
+let previewSyncInFlight = false;
+let previewSyncQueuedMode: "active-slide" | "all-4" | null = null;
+
+interface ClarifyQaItem {
+  stepLabel: string;
+  question: string;
+  options: string[];
+  answer?: string;
+}
 let clarifyHistory: GrillTurnMessage[] = [];
+let clarifyQaItems: ClarifyQaItem[] = [];
+let clarifyActiveIdx = 0;
 let clarifyBasePrompt = "";
+let clarifyPendingSummary = "";
+let clarifyPendingBrief: Record<string, string> | undefined;
 let lockedBrief: Record<string, string> | undefined;
+let lockedBriefPrompt = "";
 let ignoreDetectedPptEdits = false;
 const CUSTOM_PALETTES_KEY = "openui.customPalettes.v1";
 const CUSTOM_FONTS_KEY = "openui.customFonts.v1";
@@ -363,9 +402,11 @@ function switchWindow(win: WindowId): void {
     btn.setAttribute("aria-selected", String(active));
   }
   if (win === "preview") {
+    updateStyleThumbSelection();
     refreshPreviewAll();
   } else if (win === "generate") {
     refreshSyncedStyleStrip();
+    void scanPowerPointUserPreferences();
   }
 }
 
@@ -549,6 +590,7 @@ function renderStyleThumbGrid(): void {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = `style-tile${preset.id === previewedStyleId ? " active" : ""}`;
+    btn.dataset.presetId = preset.id;
     btn.title = `${preset.name} — click to preview 4 sample slides in PowerPoint`;
 
     const svgWrap = document.createElement("span");
@@ -569,16 +611,61 @@ function renderStyleThumbGrid(): void {
     btn.appendChild(svgWrap);
     btn.appendChild(meta);
     btn.addEventListener("click", () => {
+      pushUndoSnapshot();
       previewedStyleId = preset.id;
       styleOverrides = {};
       hoppedStyles = [];
+      dirtySlideIndices.clear();
       sectionHopper.hidden = true;
       previewSlideIdx = 0;
       refreshPreviewAll();
-      void pushPreviewSlidesToPowerPoint(cfg);
+      schedulePreviewPowerPointSync("all-4");
     });
     styleThumbGrid.appendChild(btn);
   }
+}
+
+function updateStyleThumbSelection(): void {
+  const tiles = styleThumbGrid.querySelectorAll<HTMLButtonElement>(".style-tile");
+  if (tiles.length === 0) {
+    renderStyleThumbGrid();
+    return;
+  }
+  for (const tile of tiles) {
+    tile.classList.toggle("active", tile.dataset.presetId === previewedStyleId);
+  }
+}
+
+function hasAnyStyleOverrides(o: StylePatchPayload = styleOverrides): boolean {
+  return Object.values(o).some((v) => v !== undefined && v !== "");
+}
+
+function persistActiveSectionOverrides(): void {
+  if (hoppedStyles.length > 0 && hoppedStyles[activeHopIdx]) {
+    hoppedStyles[activeHopIdx].overrides = { ...styleOverrides };
+  }
+}
+
+function pushUndoSnapshot(coalesceKey?: string): void {
+  const now = Date.now();
+  const top = previewUndoStack[previewUndoStack.length - 1];
+  if (coalesceKey && top && top.coalesceKey === coalesceKey && now - top.at < 800) {
+    top.at = now;
+    return;
+  }
+  previewUndoStack.push({
+    presetId: previewedStyleId,
+    overrides: { ...styleOverrides },
+    hopIdx: activeHopIdx,
+    coalesceKey,
+    at: now,
+  });
+  if (previewUndoStack.length > 40) previewUndoStack.shift();
+}
+
+function updatePreviewUndoButtons(): void {
+  previewUndoBtn.disabled = previewUndoStack.length === 0;
+  previewResetAllBtn.disabled = !hasAnyStyleOverrides(styleOverrides);
 }
 
 function getElementPresetList(el: PreviewElementId): { values: string[]; currentIdx: number; color: string } {
@@ -656,6 +743,7 @@ function renderElementTuner(): void {
 }
 
 function cycleSelectedElement(delta: number): void {
+  pushUndoSnapshot();
   const cfg = currentStyleConfig();
   if (selectedElement === "title" || selectedElement === "subtitle") {
     const idx = Math.max(0, TYP_IDS.indexOf(cfg.typography.id));
@@ -673,8 +761,9 @@ function cycleSelectedElement(delta: number): void {
     const idx = Math.max(0, DENSITY_OPTS.indexOf(cfg.density));
     styleOverrides = { ...styleOverrides, density: DENSITY_OPTS[(idx + delta + DENSITY_OPTS.length) % DENSITY_OPTS.length] };
   }
+  persistActiveSectionOverrides();
   refreshPreviewAll();
-  void pushPreviewSlidesToPowerPoint(currentStyleConfig());
+  schedulePreviewPowerPointSync("active-slide");
 }
 
 function renderPaletteAndFontCarousels(): void {
@@ -736,11 +825,114 @@ function refreshSyncedStyleStrip(): void {
 }
 
 function refreshPreviewAll(): void {
-  renderStyleThumbGrid();
+  updateStyleThumbSelection();
   renderBigPreviewSvg();
   renderElementTuner();
   renderPaletteAndFontCarousels();
   refreshSyncedStyleStrip();
+  updatePreviewUndoButtons();
+}
+
+function activeSectionStartSlide(): number {
+  return hoppedStyles.length > 0 && hoppedStyles[activeHopIdx]
+    ? hoppedStyles[activeHopIdx].startSlide
+    : 0;
+}
+
+function markOtherPreviewSlidesDirty(): void {
+  const base = activeSectionStartSlide();
+  for (let i = 0; i < 4; i++) {
+    if (i !== previewSlideIdx) dirtySlideIndices.add(base + i);
+  }
+}
+
+async function syncActivePreviewSlideOnly(targetIdx?: number): Promise<void> {
+  const cfg = currentStyleConfig();
+  if (!isOfficeHost) {
+    setStatus(`Previewing ${cfg.palette.name} (open inside PowerPoint to render live slides).`);
+    return;
+  }
+  try {
+    const rawSlides = buildPreviewSlides(cfg);
+    const sIdx = Math.max(0, Math.min(rawSlides.length - 1, previewSlideIdx));
+    const slide = showElementLabels
+      ? attachAnatomyOverlay(rawSlides[sIdx], cfg, selectedElement)
+      : rawSlides[sIdx];
+    const resolvedIdx = targetIdx ?? activeSectionStartSlide() + sIdx;
+    await driver.renderSlideShapes(
+      resolvedIdx,
+      slide.shapes,
+      slide.speakerNotes,
+      slide.backgroundColor,
+      { autoSelect: false, clearAllExisting: true },
+    );
+    dirtySlideIndices.delete(resolvedIdx);
+    const secName = hoppedStyles[activeHopIdx]?.name;
+    setStatus(
+      `Updated Slide ${resolvedIdx + 1}${secName ? ` (${secName})` : ""} in place — zero full-deck flash.`,
+    );
+  } catch (err) {
+    setStatus(`PowerPoint preview error: ${err instanceof Error ? err.message : String(err)}`);
+  }
+}
+
+function schedulePreviewPowerPointSync(mode: "active-slide" | "all-4" = "active-slide"): void {
+  if (mode === "active-slide") {
+    markOtherPreviewSlidesDirty();
+  }
+  if (!isOfficeHost) {
+    setStatus(`Previewing ${currentStyleConfig().palette.name} (open inside PowerPoint to render live slides).`);
+    return;
+  }
+  const run = async (runMode: "active-slide" | "all-4") => {
+    if (previewSyncInFlight) {
+      previewSyncQueuedMode =
+        previewSyncQueuedMode === "all-4" || runMode === "all-4" ? "all-4" : "active-slide";
+      return;
+    }
+    previewSyncInFlight = true;
+    try {
+      if (runMode === "all-4") {
+        await pushPreviewSlidesToPowerPoint(currentStyleConfig());
+      } else {
+        await syncActivePreviewSlideOnly();
+      }
+    } finally {
+      previewSyncInFlight = false;
+      if (previewSyncQueuedMode) {
+        const nextMode = previewSyncQueuedMode;
+        previewSyncQueuedMode = null;
+        void run(nextMode);
+      }
+    }
+  };
+  if (previewSyncTimer) {
+    clearTimeout(previewSyncTimer);
+    previewSyncTimer = null;
+  }
+  if (mode === "all-4") {
+    void run("all-4");
+  } else {
+    previewSyncTimer = setTimeout(() => {
+      previewSyncTimer = null;
+      void run("active-slide");
+    }, 160);
+  }
+}
+
+async function applyPowerPointSectionsSafe(
+  sections: Array<{ name: string; startSlide1Based: number }>,
+): Promise<void> {
+  if (!isOfficeHost || !bridgeAvailable || sections.length === 0) return;
+  try {
+    await fetch("/api/sections", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sections }),
+    });
+  } catch {
+    // Native PowerPoint sections are Windows COM-only; hopper pills work everywhere.
+  }
 }
 
 async function syncSelectedElementHighlightToPowerPoint(): Promise<void> {
@@ -786,8 +978,12 @@ async function pushPreviewSlidesToPowerPoint(cfg = currentStyleConfig()): Promis
       autoSelect: false,
       clearAllExisting: true,
     });
+    dirtySlideIndices.clear();
+    const preset = STYLE_PRESETS.find((p) => p.id === cfg.presetId);
+    const cleanName = (preset?.name || cfg.presetId).replace(/\s*\(.*?\)\s*/g, "");
+    void applyPowerPointSectionsSafe([{ name: cleanName, startSlide1Based: 1 }]);
     setStatus(
-      `Updated PowerPoint with 4 sample slides (${cfg.presetId})${showElementLabels ? " with element labels & arrows" : ""}.`,
+      `Updated PowerPoint with 4 sample slides (${cleanName})${showElementLabels ? " with element labels & arrows" : ""}.`,
     );
   } catch (err) {
     setStatus(`PowerPoint preview error: ${err instanceof Error ? err.message : String(err)}`);
@@ -818,6 +1014,7 @@ async function previewAllStylesInPowerPoint(): Promise<void> {
       name: ver.styleName.replace(/\s*\(.*?\)\s*/g, ""),
       startSlide: ver.startSlideIndex,
       count: ver.slideCount,
+      overrides: {},
     }));
     renderSectionHopper();
     previewAllRunning = false;
@@ -827,7 +1024,13 @@ async function previewAllStylesInPowerPoint(): Promise<void> {
     return;
   }
 
-  const sectionEntries: Array<{ id: string; name: string; startSlide: number; count: number }> = [];
+  const sectionEntries: Array<{
+    id: string;
+    name: string;
+    startSlide: number;
+    count: number;
+    overrides: StylePatchPayload;
+  }> = [];
   try {
     await renderer.reset(false);
     for (let vi = 0; vi < gallery.versions.length; vi++) {
@@ -858,6 +1061,7 @@ async function previewAllStylesInPowerPoint(): Promise<void> {
         name: cleanName,
         startSlide: ver.startSlideIndex,
         count: ver.slideCount,
+        overrides: {},
       });
       hoppedStyles = [...sectionEntries];
       renderSectionHopper();
@@ -866,27 +1070,21 @@ async function previewAllStylesInPowerPoint(): Promise<void> {
     const totalRendered = sectionEntries.reduce((sum, e) => sum + e.count, 0);
     if (!previewAllAbort && totalRendered > 0) {
       await driver.trimSlidesTo?.(totalRendered);
-      try {
-        await fetch("/api/sections", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            sections: sectionEntries.map((e) => ({
-              name: e.name,
-              startSlide1Based: e.startSlide + 1,
-            })),
-          }),
-        });
-      } catch {
-        // Native PowerPoint sections are Windows COM-only; hopper pills work everywhere.
-      }
+      await applyPowerPointSectionsSafe(
+        sectionEntries.map((e) => ({
+          name: e.name,
+          startSlide1Based: e.startSlide + 1,
+        })),
+      );
       hoppedStyles = [...sectionEntries];
       previewedStyleId = sectionEntries[0].id;
       activeHopIdx = 0;
+      styleOverrides = {};
+      dirtySlideIndices.clear();
       renderSectionHopper();
       refreshPreviewAll();
       setStatus(
-        `Rendered ${sectionEntries.length} style sections (${totalRendered} slides) in PowerPoint — use the hopper arrows or PowerPoint sections to jump.`,
+        `Rendered ${sectionEntries.length} labeled style sections (${totalRendered} slides) — edit any section independently.`,
       );
     }
   } catch (err) {
@@ -905,13 +1103,13 @@ function renderSectionHopper(): void {
   }
   sectionHopper.hidden = false;
   const active = hoppedStyles[activeHopIdx] ?? hoppedStyles[0];
-  hopLabel.textContent = `${active.name} (${activeHopIdx + 1}/${hoppedStyles.length})`;
+  hopLabel.textContent = `Editing section: ${active.name} (${activeHopIdx + 1}/${hoppedStyles.length})`;
   hopPills.innerHTML = "";
   hoppedStyles.forEach((item, idx) => {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = `mini-pill${idx === activeHopIdx ? " active" : ""}`;
-    btn.textContent = item.name;
+    btn.textContent = hasAnyStyleOverrides(item.overrides) ? `${item.name} •` : item.name;
     btn.addEventListener("click", () => void hopToStyleSection(idx));
     hopPills.appendChild(btn);
   });
@@ -919,16 +1117,21 @@ function renderSectionHopper(): void {
 
 async function hopToStyleSection(idx: number): Promise<void> {
   if (hoppedStyles.length === 0) return;
+  persistActiveSectionOverrides();
   activeHopIdx = (idx + hoppedStyles.length) % hoppedStyles.length;
   const target = hoppedStyles[activeHopIdx];
   previewedStyleId = target.id;
-  styleOverrides = {};
+  styleOverrides = { ...(target.overrides ?? {}) };
   renderSectionHopper();
   refreshPreviewAll();
+  const targetSlide = target.startSlide + previewSlideIdx;
   if (isOfficeHost) {
-    await driver.selectSlide?.(target.startSlide);
+    await driver.selectSlide?.(targetSlide);
+    if (dirtySlideIndices.has(targetSlide)) {
+      await syncActivePreviewSlideOnly(targetSlide);
+    }
   }
-  setStatus(`Viewing ${target.name} (Slide ${target.startSlide + 1}).`);
+  setStatus(`Editing section "${target.name}" (Slide ${targetSlide + 1}) — changes apply only to this section.`);
 }
 
 // === WINDOW 3: GENERATE, CLARIFY, AUTO-QA & FEEDBACK ===
@@ -1098,6 +1301,7 @@ async function sendGenerationPrompt(rawUserText: string, stylePatchOverride?: St
       styleOverrides = { ...styleOverrides, ...captured.patch };
       renderer.setStyle(resolveStyleConfig(finalPatch));
       refreshSyncedStyleStrip();
+      pptEditsIgnore.hidden = false;
       pptEditsPill.hidden = false;
       pptEditsText.textContent = `Picked up PowerPoint edits: ${captured.summaryItems.join(", ")}`;
     } else {
@@ -1152,6 +1356,148 @@ async function sendGenerationPrompt(rawUserText: string, stylePatchOverride?: St
   }
 }
 
+async function scanPowerPointUserPreferences(): Promise<void> {
+  userPrefsChips.innerHTML = "";
+  const snap = await readPresentationSafe();
+  if (!snap) {
+    pptEditsPill.hidden = true;
+    pptEditsIgnore.hidden = true;
+    userPrefsNote.textContent =
+      "Edit any font, color, card fill, or background directly inside PowerPoint — OpenUI detects and honors it here.";
+    return;
+  }
+  const captured = extractDirectPowerPointEdits(
+    snap,
+    resolveStyleConfig(effectiveStylePatch(previewedStyleId)),
+  );
+  if (!captured.hasEdits) {
+    pptEditsPill.hidden = true;
+    pptEditsIgnore.hidden = true;
+    userPrefsNote.textContent =
+      "No direct PowerPoint overrides detected yet. Customize any slide shape directly and click Scan Slides.";
+    return;
+  }
+  pptEditsIgnore.hidden = false;
+  pptEditsPill.hidden = true;
+  if (ignoreDetectedPptEdits) {
+    userPrefsNote.textContent = `Ignoring ${captured.summaryItems.length} detected PowerPoint edit(s) for this run.`;
+    return;
+  }
+  for (const item of captured.summaryItems) {
+    const chip = document.createElement("span");
+    chip.className = "pref-chip";
+    const hexMatch = item.match(/#[0-9a-fA-F]{6}/);
+    if (hexMatch) {
+      const dot = document.createElement("span");
+      dot.className = "pref-chip-dot";
+      dot.style.background = hexMatch[0];
+      chip.appendChild(dot);
+    }
+    const label = document.createElement("span");
+    label.textContent = item;
+    chip.appendChild(label);
+    userPrefsChips.appendChild(chip);
+  }
+  userPrefsNote.textContent =
+    "Detected directly from your PowerPoint slides — these custom preferences will be honored on Generate.";
+}
+
+function renderClarifyQuestionView(idx: number): void {
+  const item = clarifyQaItems[idx];
+  if (!item) return;
+  clarifyActiveIdx = idx;
+  clarifyCard.hidden = false;
+  clarifyReview.hidden = true;
+  clarifyQuestion.hidden = false;
+  clarifyOptions.hidden = false;
+  clarifyBackBtn.hidden = idx === 0;
+  clarifyStepLabel.textContent = `${item.stepLabel} (${idx + 1})`;
+  clarifyQuestion.textContent = item.question;
+  clarifyOptions.innerHTML = "";
+  clarifyCustomRow.hidden = true;
+  clarifyCustomInput.value = "";
+
+  const opts = item.options.slice(0, 4);
+  const submitAnswer = (answer: string) => {
+    const trimmed = answer.trim();
+    if (!trimmed) return;
+    item.answer = trimmed;
+    // Truncate any stale future answers if the user navigated back and changed this one
+    clarifyQaItems = clarifyQaItems.slice(0, idx + 1);
+    clarifyHistory = [];
+    for (const qa of clarifyQaItems) {
+      clarifyHistory.push({ role: "assistant", text: qa.question });
+      if (qa.answer) clarifyHistory.push({ role: "user", text: qa.answer });
+    }
+    clarifyPendingBrief = undefined;
+    clarifyPendingSummary = "";
+    void runClarifyTurn();
+  };
+
+  opts.forEach((optText, oIdx) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `clarify-option-btn${item.answer === optText ? " selected" : ""}`;
+    btn.textContent = `${oIdx + 1}. ${optText}`;
+    btn.addEventListener("click", () => submitAnswer(optText));
+    clarifyOptions.appendChild(btn);
+  });
+
+  // Always offer an explicit 5th custom-text option
+  const isCustomPrior = Boolean(item.answer && !opts.includes(item.answer));
+  const customBtn = document.createElement("button");
+  customBtn.type = "button";
+  customBtn.className = `clarify-option-btn clarify-custom-option${isCustomPrior ? " selected" : ""}`;
+  customBtn.textContent = `${opts.length + 1}. Custom answer…`;
+  customBtn.addEventListener("click", () => {
+    clarifyCustomRow.hidden = false;
+    clarifyCustomInput.value = isCustomPrior ? item.answer || "" : "";
+    clarifyCustomInput.focus();
+  });
+  clarifyOptions.appendChild(customBtn);
+
+  if (isCustomPrior) {
+    clarifyCustomRow.hidden = false;
+    clarifyCustomInput.value = item.answer || "";
+  }
+}
+
+function renderClarifyReviewView(): void {
+  clarifyCard.hidden = false;
+  clarifyQuestion.hidden = true;
+  clarifyOptions.hidden = true;
+  clarifyCustomRow.hidden = true;
+  clarifyReview.hidden = false;
+  clarifyBackBtn.hidden = clarifyQaItems.length === 0;
+  clarifyStepLabel.textContent = "Review Your Answers";
+  clarifyReviewList.innerHTML = "";
+
+  clarifyQaItems.forEach((item, idx) => {
+    const row = document.createElement("div");
+    row.className = "clarify-review-row";
+    const copy = document.createElement("div");
+    copy.className = "clarify-review-copy";
+    const q = document.createElement("span");
+    q.className = "clarify-review-q";
+    q.textContent = item.question;
+    const a = document.createElement("span");
+    a.className = "clarify-review-a";
+    a.textContent = item.answer || "—";
+    copy.appendChild(q);
+    copy.appendChild(a);
+
+    const editBtn = document.createElement("button");
+    editBtn.type = "button";
+    editBtn.className = "link-btn";
+    editBtn.textContent = "Edit";
+    editBtn.addEventListener("click", () => renderClarifyQuestionView(idx));
+
+    row.appendChild(copy);
+    row.appendChild(editBtn);
+    clarifyReviewList.appendChild(row);
+  });
+}
+
 async function runClarifyTurn(): Promise<void> {
   const prompt = clarifyBasePrompt || agentPromptInput.value.trim();
   if (!prompt) {
@@ -1164,6 +1510,11 @@ async function runClarifyTurn(): Promise<void> {
     return;
   }
   clarifyCard.hidden = false;
+  clarifyReview.hidden = true;
+  clarifyQuestion.hidden = false;
+  clarifyOptions.hidden = false;
+  clarifyCustomRow.hidden = true;
+  clarifyBackBtn.hidden = clarifyQaItems.length === 0;
   clarifyStepLabel.textContent = "Thinking...";
   clarifyQuestion.textContent = "Preparing a clarifying question...";
   clarifyOptions.innerHTML = "";
@@ -1201,28 +1552,28 @@ async function runClarifyTurn(): Promise<void> {
       return;
     }
     if (data.status === "ready") {
-      lockedBrief = data.brief ?? {};
-      lockedBriefSummary = data.summary || "Intent captured.";
-      lockedBriefPill.hidden = false;
-      lockedBriefText.textContent = lockedBriefSummary;
-      clarifyCard.hidden = true;
-      await sendGenerationPrompt(prompt);
+      clarifyPendingBrief = data.brief ?? {};
+      clarifyPendingSummary = data.summary || "Intent captured.";
+      if (clarifyQaItems.length === 0) {
+        lockedBrief = clarifyPendingBrief;
+        lockedBriefSummary = clarifyPendingSummary;
+        lockedBriefPrompt = prompt;
+        lockedBriefPill.hidden = false;
+        lockedBriefText.textContent = lockedBriefSummary;
+        clarifyCard.hidden = true;
+        await sendGenerationPrompt(prompt);
+        return;
+      }
+      renderClarifyReviewView();
       return;
     }
-    clarifyStepLabel.textContent = data.stepLabel || "Quick Question";
-    clarifyQuestion.textContent = data.question || "Who is the main audience for this deck?";
-    clarifyHistory.push({ role: "assistant", text: clarifyQuestion.textContent });
-    for (const optText of data.options ?? []) {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "clarify-option-btn";
-      btn.textContent = optText;
-      btn.addEventListener("click", () => {
-        clarifyHistory.push({ role: "user", text: optText });
-        void runClarifyTurn();
-      });
-      clarifyOptions.appendChild(btn);
-    }
+    const newItem: ClarifyQaItem = {
+      stepLabel: data.stepLabel || "Clarify",
+      question: data.question || "Who is the main audience for this deck?",
+      options: Array.isArray(data.options) ? data.options.slice(0, 4) : [],
+    };
+    clarifyQaItems.push(newItem);
+    renderClarifyQuestionView(clarifyQaItems.length - 1);
   } catch (err) {
     clarifyQuestion.textContent = err instanceof Error ? err.message : String(err);
   }
@@ -1288,6 +1639,7 @@ function renderBrandPills(): void {
         previewedStyleId = imported.preset.id;
         styleOverrides = {};
         initFeedbackTuners();
+        renderStyleThumbGrid();
         refreshPreviewAll();
         designMdStatus.textContent = `Loaded ${imported.summary}`;
       } catch (err) {
@@ -1474,17 +1826,32 @@ function handleBridgeEvent(msg: BridgeEvent): void {
   if (msg.type === "agent_question" && msg.questionId && msg.question) {
     pendingMcpQuestionId = msg.questionId;
     clarifyCard.hidden = false;
+    clarifyReview.hidden = true;
+    clarifyQuestion.hidden = false;
+    clarifyOptions.hidden = false;
+    clarifyBackBtn.hidden = true;
+    clarifyCustomRow.hidden = true;
     clarifyStepLabel.textContent = msg.stepLabel || "Question from Agent";
     clarifyQuestion.textContent = msg.question;
     clarifyOptions.innerHTML = "";
-    for (const optText of msg.options ?? []) {
+    const opts = (msg.options ?? []).slice(0, 4);
+    opts.forEach((optText, oIdx) => {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "clarify-option-btn";
-      btn.textContent = optText;
+      btn.textContent = `${oIdx + 1}. ${optText}`;
       btn.addEventListener("click", () => void submitMcpQuestionAnswer(optText));
       clarifyOptions.appendChild(btn);
-    }
+    });
+    const customBtn = document.createElement("button");
+    customBtn.type = "button";
+    customBtn.className = "clarify-option-btn clarify-custom-option";
+    customBtn.textContent = `${opts.length + 1}. Custom answer…`;
+    customBtn.addEventListener("click", () => {
+      clarifyCustomRow.hidden = false;
+      clarifyCustomInput.focus();
+    });
+    clarifyOptions.appendChild(customBtn);
     switchWindow("generate");
     return;
   }
@@ -1502,6 +1869,7 @@ function handleBridgeEvent(msg: BridgeEvent): void {
       name: ver.styleName.replace(/\s*\(.*?\)\s*/g, ""),
       startSlide: ver.startSlideIndex,
       count: ver.slideCount,
+      overrides: {},
     }));
     activeHopIdx = 0;
     renderSectionHopper();
@@ -1797,44 +2165,52 @@ function bindEvents(): void {
     previewSlideIdx = (previewSlideIdx + 3) % 4;
     renderBigPreviewSvg();
     if (isOfficeHost) {
-      const targetIdx =
-        hoppedStyles.length > 0 && hoppedStyles[activeHopIdx]
-          ? hoppedStyles[activeHopIdx].startSlide + previewSlideIdx
-          : previewSlideIdx;
+      const targetIdx = activeSectionStartSlide() + previewSlideIdx;
       void driver.selectSlide?.(targetIdx);
-      if (showElementLabels) void syncSelectedElementHighlightToPowerPoint();
+      if (dirtySlideIndices.has(targetIdx) || showElementLabels) {
+        void syncActivePreviewSlideOnly(targetIdx);
+      }
     }
   });
   previewNextBtn.addEventListener("click", () => {
     previewSlideIdx = (previewSlideIdx + 1) % 4;
     renderBigPreviewSvg();
     if (isOfficeHost) {
-      const targetIdx =
-        hoppedStyles.length > 0 && hoppedStyles[activeHopIdx]
-          ? hoppedStyles[activeHopIdx].startSlide + previewSlideIdx
-          : previewSlideIdx;
+      const targetIdx = activeSectionStartSlide() + previewSlideIdx;
       void driver.selectSlide?.(targetIdx);
-      if (showElementLabels) void syncSelectedElementHighlightToPowerPoint();
+      if (dirtySlideIndices.has(targetIdx) || showElementLabels) {
+        void syncActivePreviewSlideOnly(targetIdx);
+      }
     }
   });
   labelElementsToggle.addEventListener("change", () => {
     showElementLabels = labelElementsToggle.checked;
     renderBigPreviewSvg();
-    if (hoppedStyles.length > 0 && hoppedStyles[activeHopIdx] && isOfficeHost) {
-      const cfg = currentStyleConfig();
-      const rawSlides = buildPreviewSlides(cfg);
-      const slides = showElementLabels
-        ? rawSlides.map((sl) => attachAnatomyOverlay(sl, cfg, selectedElement))
-        : rawSlides;
-      void renderer.renderPreparedLayout({ width: 960, height: 540, slides }, "", {
-        startSlideIndex: hoppedStyles[activeHopIdx].startSlide,
-        trimAfter: false,
-        autoSelect: false,
-        clearAllExisting: true,
-      });
-    } else {
-      void pushPreviewSlidesToPowerPoint(currentStyleConfig());
+    schedulePreviewPowerPointSync("active-slide");
+  });
+  previewUndoBtn.addEventListener("click", () => {
+    const snap = previewUndoStack.pop();
+    if (!snap) return;
+    previewedStyleId = snap.presetId;
+    styleOverrides = { ...snap.overrides };
+    if (hoppedStyles.length > 0 && snap.hopIdx >= 0 && snap.hopIdx < hoppedStyles.length) {
+      activeHopIdx = snap.hopIdx;
+      hoppedStyles[activeHopIdx].overrides = { ...styleOverrides };
+      renderSectionHopper();
     }
+    refreshPreviewAll();
+    schedulePreviewPowerPointSync("active-slide");
+    setStatus("Undid last style change.");
+  });
+  previewResetAllBtn.addEventListener("click", () => {
+    if (!hasAnyStyleOverrides(styleOverrides)) return;
+    pushUndoSnapshot();
+    styleOverrides = {};
+    persistActiveSectionOverrides();
+    if (hoppedStyles.length > 0) renderSectionHopper();
+    refreshPreviewAll();
+    schedulePreviewPowerPointSync("active-slide");
+    setStatus("Reset all overrides for this style.");
   });
   stylePreviewSvg.addEventListener("click", (evt) => {
     const pin = (evt.target as HTMLElement | null)?.closest<SVGElement>(".anatomy-pin[data-element]");
@@ -1849,41 +2225,54 @@ function bindEvents(): void {
   elementPresetPrev.addEventListener("click", () => cycleSelectedElement(-1));
   elementPresetNext.addEventListener("click", () => cycleSelectedElement(1));
   elementColorInput.addEventListener("input", () => {
+    pushUndoSnapshot(`color:${selectedElement}`);
     const hex = elementColorInput.value.toUpperCase();
     if (selectedElement === "title") styleOverrides = { ...styleOverrides, customTitleColor: hex };
     else if (selectedElement === "subtitle") styleOverrides = { ...styleOverrides, customInk: hex };
     else if (selectedElement === "accent" || selectedElement === "chart") styleOverrides = { ...styleOverrides, customAccent: hex };
     else if (selectedElement === "surface") styleOverrides = { ...styleOverrides, customCardColor: hex };
     else styleOverrides = { ...styleOverrides, customCanvas: hex };
+    persistActiveSectionOverrides();
+    if (hoppedStyles.length > 0) renderSectionHopper();
     refreshPreviewAll();
-    void pushPreviewSlidesToPowerPoint(currentStyleConfig());
+    schedulePreviewPowerPointSync("active-slide");
   });
   elementColorReset.addEventListener("click", () => {
+    pushUndoSnapshot();
     if (selectedElement === "title") styleOverrides = { ...styleOverrides, customTitleColor: undefined };
     else if (selectedElement === "subtitle") styleOverrides = { ...styleOverrides, customInk: undefined };
     else if (selectedElement === "accent" || selectedElement === "chart") styleOverrides = { ...styleOverrides, customAccent: undefined };
     else if (selectedElement === "surface") styleOverrides = { ...styleOverrides, customCardColor: undefined };
     else styleOverrides = { ...styleOverrides, customCanvas: undefined };
+    persistActiveSectionOverrides();
+    if (hoppedStyles.length > 0) renderSectionHopper();
     refreshPreviewAll();
-    void pushPreviewSlidesToPowerPoint(currentStyleConfig());
+    schedulePreviewPowerPointSync("active-slide");
   });
 
   // Preview: Palette & Font Carousels
   palettePrevBtn.addEventListener("click", () => {
+    pushUndoSnapshot();
     const idx = Math.max(0, COLOR_PALETTES.findIndex((p) => p.id === currentStyleConfig().palette.id));
     const next = COLOR_PALETTES[(idx - 1 + COLOR_PALETTES.length) % COLOR_PALETTES.length];
     styleOverrides = { ...styleOverrides, paletteId: next.id, customCanvas: undefined, customInk: undefined, customAccent: undefined };
+    persistActiveSectionOverrides();
+    if (hoppedStyles.length > 0) renderSectionHopper();
     refreshPreviewAll();
-    void pushPreviewSlidesToPowerPoint(currentStyleConfig());
+    schedulePreviewPowerPointSync("active-slide");
   });
   paletteNextBtn.addEventListener("click", () => {
+    pushUndoSnapshot();
     const idx = Math.max(0, COLOR_PALETTES.findIndex((p) => p.id === currentStyleConfig().palette.id));
     const next = COLOR_PALETTES[(idx + 1) % COLOR_PALETTES.length];
     styleOverrides = { ...styleOverrides, paletteId: next.id, customCanvas: undefined, customInk: undefined, customAccent: undefined };
+    persistActiveSectionOverrides();
+    if (hoppedStyles.length > 0) renderSectionHopper();
     refreshPreviewAll();
-    void pushPreviewSlidesToPowerPoint(currentStyleConfig());
+    schedulePreviewPowerPointSync("active-slide");
   });
   fontPrevBtn.addEventListener("click", () => {
+    pushUndoSnapshot();
     const idx = Math.max(0, TYP_IDS.indexOf(currentStyleConfig().typography.id));
     styleOverrides = {
       ...styleOverrides,
@@ -1892,10 +2281,13 @@ function bindEvents(): void {
       customBodyFont: undefined,
       customMonoFont: undefined,
     };
+    persistActiveSectionOverrides();
+    if (hoppedStyles.length > 0) renderSectionHopper();
     refreshPreviewAll();
-    void pushPreviewSlidesToPowerPoint(currentStyleConfig());
+    schedulePreviewPowerPointSync("active-slide");
   });
   fontNextBtn.addEventListener("click", () => {
+    pushUndoSnapshot();
     const idx = Math.max(0, TYP_IDS.indexOf(currentStyleConfig().typography.id));
     styleOverrides = {
       ...styleOverrides,
@@ -1904,10 +2296,13 @@ function bindEvents(): void {
       customBodyFont: undefined,
       customMonoFont: undefined,
     };
+    persistActiveSectionOverrides();
+    if (hoppedStyles.length > 0) renderSectionHopper();
     refreshPreviewAll();
-    void pushPreviewSlidesToPowerPoint(currentStyleConfig());
+    schedulePreviewPowerPointSync("active-slide");
   });
   customPalApplyBtn.addEventListener("click", () => {
+    pushUndoSnapshot();
     const name = customPalName.value.trim() || "Custom Palette";
     const pal = registerCustomPalette({
       name,
@@ -1942,8 +2337,10 @@ function bindEvents(): void {
       customCardColor: undefined,
       customTitleColor: undefined,
     };
+    persistActiveSectionOverrides();
+    if (hoppedStyles.length > 0) renderSectionHopper();
     refreshPreviewAll();
-    void pushPreviewSlidesToPowerPoint(currentStyleConfig());
+    schedulePreviewPowerPointSync("active-slide");
     setStatus(`Saved & applied custom palette "${pal.name}".`);
   });
   customFontApplyBtn.addEventListener("click", () => {
@@ -1954,6 +2351,7 @@ function bindEvents(): void {
       setStatus("Enter at least one font name (heading, body, or mono).");
       return;
     }
+    pushUndoSnapshot();
     try {
       localStorage.setItem(CUSTOM_FONTS_KEY, JSON.stringify({ heading: h, body: b, mono: m }));
     } catch {
@@ -1965,11 +2363,14 @@ function bindEvents(): void {
       customBodyFont: b || undefined,
       customMonoFont: m || undefined,
     };
+    persistActiveSectionOverrides();
+    if (hoppedStyles.length > 0) renderSectionHopper();
     refreshPreviewAll();
-    void pushPreviewSlidesToPowerPoint(currentStyleConfig());
+    schedulePreviewPowerPointSync("active-slide");
     setStatus(`Applied custom fonts (${h || "preset"} + ${b || "preset"}).`);
   });
   customFontResetBtn.addEventListener("click", () => {
+    pushUndoSnapshot();
     customFontHeading.value = "";
     customFontBody.value = "";
     customFontMono.value = "";
@@ -1984,13 +2385,21 @@ function bindEvents(): void {
       customBodyFont: undefined,
       customMonoFont: undefined,
     };
+    persistActiveSectionOverrides();
+    if (hoppedStyles.length > 0) renderSectionHopper();
     refreshPreviewAll();
-    void pushPreviewSlidesToPowerPoint(currentStyleConfig());
+    schedulePreviewPowerPointSync("active-slide");
     setStatus("Reset to preset font pairing.");
+  });
+  scanPptEditsBtn.addEventListener("click", () => {
+    ignoreDetectedPptEdits = false;
+    void scanPowerPointUserPreferences();
   });
   pptEditsIgnore.addEventListener("click", () => {
     ignoreDetectedPptEdits = true;
     pptEditsPill.hidden = true;
+    userPrefsChips.innerHTML = "";
+    userPrefsNote.textContent = "Ignoring detected PowerPoint edits for this run.";
     setStatus("Ignored detected PowerPoint edits for this run.");
   });
   syncStyleToggle.addEventListener("change", () => {
@@ -2007,10 +2416,14 @@ function bindEvents(): void {
     const raw = pill.dataset.slideCount;
     requestedSlideCount = raw === "auto" ? "auto" : Number(raw);
   });
-  clarifyBtn.addEventListener("click", () => {
-    clarifyHistory = [];
-    clarifyBasePrompt = agentPromptInput.value.trim();
-    void runClarifyTurn();
+  clarifyBackBtn.addEventListener("click", () => {
+    if (!clarifyReview.hidden && clarifyQaItems.length > 0) {
+      renderClarifyQuestionView(clarifyQaItems.length - 1);
+      return;
+    }
+    if (clarifyActiveIdx > 0) {
+      renderClarifyQuestionView(clarifyActiveIdx - 1);
+    }
   });
   clarifyCustomSend.addEventListener("click", () => {
     const txt = clarifyCustomInput.value.trim();
@@ -2020,8 +2433,30 @@ function bindEvents(): void {
       void submitMcpQuestionAnswer(txt);
       return;
     }
-    clarifyHistory.push({ role: "user", text: txt });
+    const item = clarifyQaItems[clarifyActiveIdx];
+    if (item) {
+      item.answer = txt;
+      clarifyQaItems = clarifyQaItems.slice(0, clarifyActiveIdx + 1);
+      clarifyHistory = [];
+      for (const qa of clarifyQaItems) {
+        clarifyHistory.push({ role: "assistant", text: qa.question });
+        if (qa.answer) clarifyHistory.push({ role: "user", text: qa.answer });
+      }
+      clarifyPendingBrief = undefined;
+      clarifyPendingSummary = "";
+    } else {
+      clarifyHistory.push({ role: "user", text: txt });
+    }
     void runClarifyTurn();
+  });
+  clarifyConfirmBtn.addEventListener("click", () => {
+    lockedBrief = clarifyPendingBrief ?? {};
+    lockedBriefSummary = clarifyPendingSummary || "Intent confirmed.";
+    lockedBriefPrompt = clarifyBasePrompt || agentPromptInput.value.trim();
+    lockedBriefPill.hidden = false;
+    lockedBriefText.textContent = lockedBriefSummary;
+    clarifyCard.hidden = true;
+    void sendGenerationPrompt(lockedBriefPrompt);
   });
   clarifySkipBtn.addEventListener("click", () => {
     clarifyCard.hidden = true;
@@ -2029,10 +2464,28 @@ function bindEvents(): void {
   });
   lockedBriefClear.addEventListener("click", () => {
     lockedBrief = undefined;
+    lockedBriefPrompt = "";
     lockedBriefSummary = "";
     lockedBriefPill.hidden = true;
   });
-  generateBtn.addEventListener("click", () => void sendGenerationPrompt(agentPromptInput.value));
+  generateBtn.addEventListener("click", () => {
+    const prompt = agentPromptInput.value.trim();
+    if (!prompt) {
+      setStatus("Describe what your presentation should cover first.");
+      return;
+    }
+    if (selectedEngine === "mcp" || (lockedBrief && lockedBriefPrompt === prompt)) {
+      void sendGenerationPrompt(prompt);
+      return;
+    }
+    clarifyHistory = [];
+    clarifyQaItems = [];
+    clarifyActiveIdx = 0;
+    clarifyPendingBrief = undefined;
+    clarifyPendingSummary = "";
+    clarifyBasePrompt = prompt;
+    void runClarifyTurn();
+  });
   progressCancelBtn.addEventListener("click", () => {
     void fetch("/api/cancel", { method: "POST" });
     setStatus("Stopping generation...");
@@ -2103,6 +2556,7 @@ function bindEvents(): void {
     previewedStyleId = imported.preset.id;
     styleOverrides = {};
     initFeedbackTuners();
+    renderStyleThumbGrid();
     refreshPreviewAll();
     designMdStatus.textContent = `Applied: ${imported.summary}`;
   });
@@ -2135,8 +2589,12 @@ async function init(): Promise<void> {
   updateMcpSnippets();
   syncEnginePanels();
   initFeedbackTuners();
+  renderStyleThumbGrid();
   refreshPreviewAll();
-  void preloadDefaultIcons().then(() => refreshPreviewAll());
+  void preloadDefaultIcons().then(() => {
+    renderStyleThumbGrid();
+    refreshPreviewAll();
+  });
   void loadBrandCatalog();
   void refreshIcons();
 

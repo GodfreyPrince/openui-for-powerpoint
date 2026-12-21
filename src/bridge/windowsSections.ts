@@ -37,19 +37,21 @@ export function applyWindowsPowerPointSections(
   const addLines = normalized
     .map(
       (s) =>
-        `  if (${s.startSlide1Based} -le $pres.Slides.Count) { [void]$sp.AddBeforeSlide(${s.startSlide1Based}, '${s.name}') }`,
+        `  if (${s.startSlide1Based} -le $pres.Slides.Count) { try { [void]$sp.AddBeforeSlide(${s.startSlide1Based}, '${s.name}'); $appliedCount++ } catch {} }`,
     )
     .join("\n");
 
   const psScript = [
     "$ErrorActionPreference = 'Stop'",
+    "$appliedCount = 0",
     "$ppt = [System.Runtime.InteropServices.Marshal]::GetActiveObject('PowerPoint.Application')",
     "if ($ppt.Presentations.Count -gt 0) {",
     "  $pres = $ppt.ActivePresentation",
     "  $sp = $pres.SectionProperties",
-    "  for ($i = $sp.Count; $i -ge 1; $i--) { $sp.Delete($i, $false) }",
+    "  for ($i = $sp.Count; $i -ge 1; $i--) { try { $sp.Delete($i, $false) } catch {} }",
     addLines,
     "}",
+    "Write-Output ('SECTIONS_APPLIED=' + $appliedCount)",
   ].join("\n");
 
   const encoded = Buffer.from(psScript, "utf16le").toString("base64");
@@ -63,8 +65,8 @@ export function applyWindowsPowerPointSections(
     execFile(
       winPowerShell,
       ["-NoProfile", "-NonInteractive", "-EncodedCommand", encoded],
-      { timeout: 8000 },
-      (err) => {
+      { timeout: 10000 },
+      (err, stdout) => {
         if (err) {
           resolve({
             applied: false,
@@ -73,9 +75,11 @@ export function applyWindowsPowerPointSections(
           });
           return;
         }
+        const match = String(stdout || "").match(/SECTIONS_APPLIED=(\d+)/);
+        const appliedCount = match ? Number(match[1]) : normalized.length;
         resolve({
-          applied: true,
-          count: normalized.length,
+          applied: appliedCount > 0 || normalized.length === 0,
+          count: appliedCount,
         });
       },
     );

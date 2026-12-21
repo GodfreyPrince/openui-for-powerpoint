@@ -12,6 +12,7 @@ import {
   registerCustomPalette,
   resolveStyleConfig,
 } from "../src/themes/designSystems.ts";
+import { buildPreviewSlides } from "../src/themes/styleSpec.ts";
 
 function lum(hex: string): number {
   const clean = hex.replace("#", "");
@@ -421,6 +422,35 @@ describe("Icons, style-faithful decor SVGs, sharp brutalist geometry & contrast"
     expect(crtCustom.palette.canvasDark).toBe("#112233");
     expect(crtCustom.palette.inkOnDark).toBe("#EEFFEE");
     expect(crtCustom.palette.surfaceDark).toBe("#223344");
+  });
+
+  it("produces distinct characteristic preview decks across style families", () => {
+    const boldSlides = buildPreviewSlides(resolveStyleConfig({ presetId: "burn-the-chat" }));
+    const sketchSlides = buildPreviewSlides(resolveStyleConfig({ presetId: "sketchbook-paper" }));
+    const retroSlides = buildPreviewSlides(resolveStyleConfig({ presetId: "crt-terminal" }));
+    const edSlides = buildPreviewSlides(resolveStyleConfig({ presetId: "kinfolk-editorial" }));
+
+    expect(boldSlides).toHaveLength(4);
+    expect(sketchSlides).toHaveLength(4);
+    expect(retroSlides).toHaveLength(4);
+    expect(edSlides).toHaveLength(4);
+
+    const coverTitle = (s: typeof boldSlides[0]) =>
+      s.shapes.find((sh) => sh.kind === "textbox" && sh.id.includes("-title"))?.kind === "textbox"
+        ? (s.shapes.find((sh) => sh.kind === "textbox" && sh.id.includes("-title")) as { text: string }).text
+        : "";
+    const titles = new Set([
+      coverTitle(boldSlides[0]),
+      coverTitle(sketchSlides[0]),
+      coverTitle(retroSlides[0]),
+      coverTitle(edSlides[0]),
+    ]);
+    expect(titles.size).toBe(4);
+    // Each family includes semantic icons in its preview cover
+    expect(boldSlides[0].shapes.some((sh) => sh.id.includes("icon"))).toBe(true);
+    expect(sketchSlides[0].shapes.some((sh) => sh.id.includes("step"))).toBe(true);
+    expect(retroSlides[0].shapes.some((sh) => sh.id.includes("icon"))).toBe(true);
+    expect(edSlides[0].shapes.some((sh) => sh.id.includes("icon"))).toBe(true);
   });
 
   it("captures direct user PowerPoint edits (font, title color, card fill, accent, background)", () => {

@@ -22,22 +22,117 @@ export const STYLE_PREVIEW_DECK = [
   "root = Stack([s1, s2, s3, s4])",
   's1 = Stack([t1, c1], "vertical", "Cover", "dark", "SAMPLE PREVIEW")',
   't1 = Title("Acme Corp Quarterly Review", "Live preview of typography, colors, spacing, and slide framing.")',
-  'c1 = Callout("Every slide adapts margins, rules, borders, and accent marks together.", "Style Preview", "info")',
+  'c1 = Callout("Every slide adapts margins, rules, borders, and accent marks together.", "Style Preview", "info", "sparkles")',
   's2 = Stack([t2, kpis, kpiNote], "vertical", "Metrics", "light", "KEY METRICS")',
   't2 = Title("Revenue rose 14% while fulfillment stayed ahead of target", "Acme Corp · Q4 regional snapshot")',
   'kpis = Stack([m1, m2, m3, m4], "horizontal")',
-  'm1 = Metric("Revenue", "$12.4M", "+14% YoY", "up")',
-  'm2 = Metric("Gross Margin", "46%", "+3pp YoY", "up")',
-  'm3 = Metric("On-Time Rate", "96.8%", "+2.4pp", "up")',
-  'm4 = Metric("Repeat Buyers", "64%", "+6pp", "up")',
-  'kpiNote = Callout("Hero metric anchors the left column; three supporting KPIs balance the right.", "Layout Balance", "success")',
+  'm1 = Metric("Revenue", "$12.4M", "+14% YoY", "up", "trending-up")',
+  'm2 = Metric("Gross Margin", "46%", "+3pp YoY", "up", "percent")',
+  'm3 = Metric("On-Time Rate", "96.8%", "+2.4pp", "up", "shield-check")',
+  'm4 = Metric("Repeat Buyers", "64%", "+6pp", "up", "target")',
+  'kpiNote = Callout("Hero metric anchors the left column; three supporting KPIs balance the right.", "Layout Balance", "success", "layers")',
   's3 = Stack([t3, bars, barNote], "vertical", "Chart", "light", "MONTHLY TREND")',
   't3 = Title("Customer orders climbed every month through Q4", "Side-by-side chart and narrative layout")',
   'bars = BarChart(["Sep", "Oct", "Nov", "Dec"], [310, 420, 560, 740], "Monthly Orders", "")',
-  'barNote = Callout("Accent color highlights the peak bar; muted tone grounds prior months.", "Chart Hierarchy", "warning")',
+  'barNote = Callout("Accent color highlights the peak bar; muted tone grounds prior months.", "Chart Hierarchy", "warning", "chart-bar")',
   's4 = Stack([t4, tbl], "vertical", "Table", "light", "COMPARISON")',
   't4 = Title("All four regional hubs outperformed annual margin goals")',
   'tbl = Table(["Region", "Share", "Margin", "On-Time"], [["North Hub", "34%", "49%", "98%"], ["West Hub", "29%", "47%", "97%"], ["Central Hub", "22%", "44%", "96%"], ["East Hub", "15%", "43%", "95%"]], "Sample placeholder data — Acme Corp")',
+].join("\n");
+
+const BOLD_PREVIEW_DECK = [
+  "root = Stack([s1, s2, s3, s4])",
+  's1 = Stack([t1, cards1], "vertical", "Cover", "dark", "MANIFESTO EDITION")',
+  't1 = Title("Burn the slide deck template forever", "Live preview of chunky ink frames, icons, hard shadows, and color rhythm.")',
+  'cards1 = Stack([bc1, bc2], "horizontal")',
+  'bc1 = Card("Zero Slop", "Real graphic hierarchy built with thick ink rules and expressive iconography.", [], true, "flame")',
+  'bc2 = Card("Instant Edits", "Every headline, plate, chart bar, and icon stays natively editable.", [], false, "bolt")',
+  's2 = Stack([t2, kpis, kpiNote], "vertical", "Metrics", "light", "TRACTION PROOF")',
+  't2 = Title("Launch cut deck prep time by 78% with higher executive recall", "Acme Corp · Pilot cohort snapshot")',
+  'kpis = Stack([m1, m2, m3, m4], "horizontal")',
+  'm1 = Metric("Time Saved", "78%", "vs manual", "up", "bolt")',
+  'm2 = Metric("First-Pass", "92%", "approved", "up", "check-circle")',
+  'm3 = Metric("Recall Lift", "2.4x", "board quiz", "up", "rocket")',
+  'm4 = Metric("Edit Cycles", "1.3", "-3.1 rounds", "down", "target")',
+  'kpiNote = Callout("Bold display weights anchor the claim; high-contrast badges carry proof fast.", "Poster Rhythm", "warning", "sparkles")',
+  's3 = Stack([t3, bars, barNote], "vertical", "Chart", "light", "ADOPTION VELOCITY")',
+  't3 = Title("Weekly teams shipped four times more decks after switching")',
+  'bars = BarChart(["Wk 1", "Wk 2", "Wk 3", "Wk 4"], [120, 240, 390, 510], "Decks Published", "")',
+  'barNote = Callout("Single accent plate crowns the peak bar so the eye lands immediately.", "Signal Focus", "info", "chart-bar")',
+  's4 = Stack([t4, tbl], "vertical", "Table", "light", "WORKFLOW SHIFT")',
+  't4 = Title("Native visual systems replace generic bullet templates")',
+  'tbl = Table(["Stage", "Old Decks", "OpenUI", "Gain"], [["Outline", "90 min", "12 min", "-87%"], ["Visuals", "140 min", "8 min", "-94%"], ["Charts", "65 min", "10 min", "-85%"], ["QA Polish", "45 min", "Auto", "-100%"]], "Illustrative pilot benchmarks")',
+].join("\n");
+
+const SKETCH_PREVIEW_DECK = [
+  "root = Stack([s1, s2, s3, s4])",
+  's1 = Stack([t1, s1Steps, c1], "vertical", "Cover", "light", "FIELD NOTEBOOK")',
+  't1 = Title("Ideas become clear the moment you sketch them aloud", "Hand-inked warmth, margin marks, and human-paced storytelling.")',
+  's1Steps = Steps(["Frame question", "Test assumption", "Sketch proof", "Share decision"])',
+  'c1 = Callout("Rough-drawn plates invite conversation rather than stiff corporate theater.", "Studio Note", "info", "pen-tool")',
+  's2 = Stack([t2, kpis, kpiNote], "vertical", "Metrics", "light", "WORKSHOP SIGNALS")',
+  't2 = Title("Collaborative drafts aligned teams in one session instead of four", "Acme Corp · Design sprint journal")',
+  'kpis = Stack([m1, m2, m3, m4], "horizontal")',
+  'm1 = Metric("Alignment", "94%", "+28pp", "up", "compass")',
+  'm2 = Metric("Open Risks", "3", "-9 resolved", "down", "shield-check")',
+  'm3 = Metric("Prototype Time", "2.5h", "same day", "up", "clock")',
+  'm4 = Metric("Team Votes", "18/20", "clear pick", "up", "heart")',
+  'kpiNote = Callout("Drawn frames soften numbers so stakeholders question assumptions together.", "Human Scale", "success", "lightbulb")',
+  's3 = Stack([t3, bars, barNote], "vertical", "Chart", "light", "ITERATION PACE")',
+  't3 = Title("Each review cycle narrowed scope while raising clarity")',
+  'bars = BarChart(["Draft 1", "Draft 2", "Draft 3", "Final"], [38, 61, 82, 95], "Clarity Score", "")',
+  'barNote = Callout("Annotated highlights spotlight the turning point instead of noisy legends.", "Narrative Cue", "warning", "pencil")',
+  's4 = Stack([t4, tbl], "vertical", "Table", "light", "FIELD DECISIONS")',
+  't4 = Title("Every workshop artifact translated cleanly into an owner plan")',
+  'tbl = Table(["Track", "Decision", "Owner", "Horizon"], [["Story", "Lead w/ cost", "Maya K.", "Week 1"], ["Data", "Cut 2 charts", "Devon R.", "Week 1"], ["Visual", "Warm paper", "Priya S.", "Week 2"], ["Review", "Dry run live", "Sam T.", "Week 2"]], "Illustrative workshop summary")',
+].join("\n");
+
+const RETRO_PREVIEW_DECK = [
+  "root = Stack([s1, s2, s3, s4])",
+  's1 = Stack([t1, rCols], "vertical", "Cover", "dark", "SYSTEM CONSOLE")',
+  't1 = Title("SIGNAL // Precision decks for technical operators", "Monospace telemetry, crisp grid lines, and zero decorative noise.")',
+  'rCols = Stack([rc1, rc2], "horizontal")',
+  'rc1 = Card("TELEMETRY", "Exact units, delta bounds, and system status locked to a crisp grid.", [], true, "cpu")',
+  'rc2 = Card("ARCHITECTURE", "Hardware-grade spacing and monospace labels keep dense data legible.", [], false, "terminal")',
+  's2 = Stack([t2, kpis, kpiNote], "vertical", "Metrics", "light", "LIVE READOUT")',
+  't2 = Title("Cluster latency dropped 41% after moving routing to the edge", "Acme Corp · Production telemetry")',
+  'kpis = Stack([m1, m2, m3, m4], "horizontal")',
+  'm1 = Metric("p99 Latency", "42ms", "-41%", "down", "gauge")',
+  'm2 = Metric("Uptime", "99.98%", "+0.06pp", "up", "server")',
+  'm3 = Metric("Throughput", "18.4k/s", "+2.1x", "up", "activity")',
+  'm4 = Metric("Error Rate", "0.02%", "-0.09pp", "down", "shield-check")',
+  'kpiNote = Callout("Readouts align vertically for rapid scanning during high-stakes incident reviews.", "Operator Grid", "info", "radio")',
+  's3 = Stack([t3, bars, barNote], "vertical", "Chart", "light", "LOAD PROFILE")',
+  't3 = Title("Regional nodes absorbed peak traffic without autoscaling lag")',
+  'bars = BarChart(["US-E", "US-W", "EU-C", "AP-S"], [410, 520, 480, 690], "Req/sec (x10)", "")',
+  'barNote = Callout("Peak node carries the highlight channel for instant bottleneck checks.", "Channel Rule", "warning", "chart-bar")',
+  's4 = Stack([t4, tbl], "vertical", "Table", "light", "SPEC MATRIX")',
+  't4 = Title("Every subsystem cleared target throughput under stress test")',
+  'tbl = Table(["Node", "p99", "CPU", "Status"], [["Edge-01", "38ms", "44%", "PASS"], ["Core-02", "44ms", "58%", "PASS"], ["Cache-A", "12ms", "31%", "PASS"], ["Queue-B", "29ms", "49%", "PASS"]], "Sample systems benchmark")',
+].join("\n");
+
+const EDITORIAL_PREVIEW_DECK = [
+  "root = Stack([s1, s2, s3, s4])",
+  's1 = Stack([t1, eCols], "vertical", "Cover", "dark", "STRATEGY MONOGRAPH")',
+  't1 = Title("Quiet typography makes bold arguments impossible to ignore", "Refined hierarchy, disciplined whitespace, and effortless authority.")',
+  'eCols = Stack([ec1, ec2], "horizontal")',
+  'ec1 = Card("The Thesis", "State the governing answer once, with poise and unmistakable clarity.", [], false, "feather")',
+  'ec2 = Card("The Evidence", "Anchor every assertion in disciplined proportion, rhythm, and proof.", [], true, "book-open")',
+  's2 = Stack([t2, kpis, kpiNote], "vertical", "Metrics", "light", "PORTFOLIO SNAPSHOT")',
+  't2 = Title("Margin discipline lifted cash conversion ahead of sector peers", "Acme Corp · Annual executive briefing")',
+  'kpis = Stack([m1, m2, m3, m4], "horizontal")',
+  'm1 = Metric("Revenue", "$12.4M", "+14% YoY", "up", "trending-up")',
+  'm2 = Metric("Gross Margin", "46.2%", "+3.1pp", "up", "award")',
+  'm3 = Metric("On-Time Rate", "96.8%", "+2.4pp", "up", "shield-check")',
+  'm4 = Metric("Net Retention", "118%", "+6pp", "up", "users")',
+  'kpiNote = Callout("Generous margins frame one decisive anchor metric alongside three quiet proofs.", "Editorial Balance", "success", "compass")',
+  's3 = Stack([t3, bars, barNote], "vertical", "Chart", "light", "TRAJECTORY")',
+  't3 = Title("Consistent quarterly compounding outpaced seasonal volatility")',
+  'bars = BarChart(["Q1", "Q2", "Q3", "Q4"], [310, 420, 560, 740], "Contribution ($k)", "")',
+  'barNote = Callout("Muted context bars let the concluding quarter carry the visual thesis.", "Proportion", "info", "chart-bar")',
+  's4 = Stack([t4, tbl], "vertical", "Table", "light", "REGIONAL PROOF")',
+  't4 = Title("All four operating regions exceeded annual return thresholds")',
+  'tbl = Table(["Region", "Share", "Margin", "On-Time"], [["North Hub", "34%", "49%", "98%"], ["West Hub", "29%", "47%", "97%"], ["Central Hub", "22%", "44%", "96%"], ["East Hub", "15%", "43%", "95%"]], "Sample strategic review — Acme Corp")',
 ].join("\n");
 
 export interface StyleAnatomySpec {
@@ -370,13 +465,49 @@ export function buildStylePromptSentence(
   return `Visual style: "${preset.name}" (${era.name} era, ${polarity}) — palette "${style.palette.name}" (canvas ${style.palette.canvasLight}, surface ${style.palette.surface}, ink ${style.palette.ink}, accent ${style.palette.accent}), fonts ${style.typography.headingFont} headings + ${style.typography.bodyFont} body (${style.typography.monoFont} mono), ${surfaceText}, ${style.density} whitespace (${spacing.marginX}pt margins)${markText}${customSuffix}.`;
 }
 
-let cachedPreviewRoot: ReturnType<typeof parseDeck>["root"] | null = null;
+const cachedPreviewRoots = new Map<string, ReturnType<typeof parseDeck>["root"]>();
+
+function pickPreviewFamily(style: DeckStyleConfig): { key: string; source: string } {
+  const comp = style.composition;
+  const era = style.eraId ?? "";
+  if (era === "sketchbook" || findPreset(style.presetId).category === "sketch") {
+    return { key: "sketch", source: SKETCH_PREVIEW_DECK };
+  }
+  if (
+    era === "classic-win" ||
+    era === "terminal" ||
+    era === "blueprint" ||
+    era === "early-mac" ||
+    comp === "crt-terminal" ||
+    comp === "blueprint-draft" ||
+    comp === "industrial-te" ||
+    comp === "acid-wireframe" ||
+    comp === "neo-tokyo"
+  ) {
+    return { key: "retro", source: RETRO_PREVIEW_DECK };
+  }
+  const preset = findPreset(style.presetId);
+  if (
+    preset.category === "bold" ||
+    comp === "brutalist-poster" ||
+    comp === "gumroad-pop" ||
+    comp === "riso-overprint" ||
+    comp === "bauhaus-block" ||
+    comp === "swiss-punk"
+  ) {
+    return { key: "bold", source: BOLD_PREVIEW_DECK };
+  }
+  return { key: "editorial", source: EDITORIAL_PREVIEW_DECK };
+}
 
 export function buildPreviewSlides(style: DeckStyleConfig): SlidePlan[] {
-  if (!cachedPreviewRoot) {
-    cachedPreviewRoot = parseDeck(STYLE_PREVIEW_DECK).root;
+  const fam = pickPreviewFamily(style);
+  let root = cachedPreviewRoots.get(fam.key);
+  if (!root) {
+    root = parseDeck(fam.source).root;
+    cachedPreviewRoots.set(fam.key, root);
   }
-  return layoutDeck(cachedPreviewRoot, style).slides;
+  return layoutDeck(root, style).slides;
 }
 
 export const PREVIEW_SLIDE_LABELS = ["Cover", "KPIs", "Chart", "Table"] as const;

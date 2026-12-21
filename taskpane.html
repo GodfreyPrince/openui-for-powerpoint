@@ -267,6 +267,8 @@
                     <input type="checkbox" id="label-elements-toggle" checked />
                     <span>Label Elements</span>
                   </label>
+                  <button type="button" id="preview-undo-btn" class="btn-secondary btn-xs" disabled title="Undo last style change">Undo</button>
+                  <button type="button" id="preview-reset-all-btn" class="link-btn" disabled title="Reset all overrides for this style">Reset All</button>
                 </div>
               </div>
               <div id="style-preview-svg" class="style-preview-svg"></div>
@@ -390,9 +392,22 @@
               </div>
               <button type="button" id="gen-style-edit-btn" class="link-btn">Change</button>
             </div>
-            <div id="ppt-edits-pill" class="locked-pill" hidden>
-              <span id="ppt-edits-text"></span>
-              <button type="button" id="ppt-edits-ignore" class="link-btn">Ignore</button>
+            <!-- Custom User Preferences (direct edits captured from PowerPoint) -->
+            <div id="user-prefs-card" class="card user-prefs-card">
+              <div class="card-head compact-head">
+                <span class="card-label">Custom User Preferences</span>
+                <div class="row-wrap">
+                  <button type="button" id="scan-ppt-edits-btn" class="link-btn">Scan Slides</button>
+                  <button type="button" id="ppt-edits-ignore" class="link-btn" hidden>Ignore</button>
+                </div>
+              </div>
+              <div id="user-prefs-chips" class="pill-group"></div>
+              <div id="ppt-edits-pill" class="locked-pill" hidden>
+                <span id="ppt-edits-text"></span>
+              </div>
+              <p id="user-prefs-note" class="helper-text">
+                Edit any font, color, card fill, or background directly inside PowerPoint — OpenUI detects and honors it here.
+              </p>
             </div>
 
             <!-- Main Content Prompt Composer -->
@@ -422,22 +437,29 @@
               </div>
 
               <div class="action-row">
-                <button type="button" id="clarify-btn" class="btn-secondary">Clarify First</button>
-                <button type="button" id="generate-btn" class="btn-primary">Generate Slides</button>
+                <button type="button" id="generate-btn" class="btn-primary btn-full">Generate Slides</button>
               </div>
             </div>
 
-            <!-- Inline Intent Clarification (never called "Grill Me") -->
+            <!-- Inline Intent Clarification (always runs before Generate unless skipped/already confirmed) -->
             <div id="clarify-card" class="card clarify-card" hidden>
               <div class="card-head">
-                <span id="clarify-step-label" class="card-label">Quick Question</span>
-                <button type="button" id="clarify-skip-btn" class="link-btn">Skip &amp; Generate</button>
+                <span id="clarify-step-label" class="card-label">Question 1</span>
+                <div class="row-wrap">
+                  <button type="button" id="clarify-back-btn" class="link-btn" hidden>← Back</button>
+                  <button type="button" id="clarify-skip-btn" class="link-btn">Skip &amp; Generate</button>
+                </div>
               </div>
               <p id="clarify-question" class="clarify-question"></p>
               <div id="clarify-options" class="clarify-options"></div>
-              <div class="inline-row">
-                <input id="clarify-custom-input" type="text" placeholder="Or type your own answer..." />
-                <button type="button" id="clarify-custom-send" class="btn-secondary">Reply</button>
+              <div id="clarify-custom-row" class="inline-row" hidden>
+                <input id="clarify-custom-input" type="text" placeholder="Type your custom answer..." />
+                <button type="button" id="clarify-custom-send" class="btn-secondary">Submit Answer</button>
+              </div>
+              <div id="clarify-review" class="clarify-review" hidden>
+                <p class="helper-text">Review or edit any answer before we build your presentation:</p>
+                <div id="clarify-review-list" class="clarify-review-list"></div>
+                <button type="button" id="clarify-confirm-btn" class="btn-primary btn-full">Build Presentation →</button>
               </div>
             </div>
 
