@@ -1,7 +1,12 @@
 {
   "name": "openui-for-powerpoint",
   "version": "0.1.0",
-  "description": "OpenUI Lang streaming renderer for Microsoft PowerPoint — renders native, editable PowerPoint shapes via Office.js",
+  "description": "OpenUI Lang streaming renderer for Microsoft PowerPoint — anti-AI-slop native editable slides via OOXML & Office.js",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/GodfreyPrince/openui-for-powerpoint.git"
+  },
   "type": "module",
   "scripts": {
     "dev": "vite --port 3443",
