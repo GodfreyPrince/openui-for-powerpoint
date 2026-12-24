@@ -20,6 +20,8 @@
   <img src="https://img.shields.io/badge/TESTS-56%2F56%20PASSING-22C55E?style=for-the-badge&labelColor=140D0A" alt="56/56 Tests Passing" />
 </p>
 
+[![M8ven Score](https://m8ven.ai/badge/mcp/godfreyprince-openui-for-powerpoint-7xt8cd?v=e954e97187f0abef70f119e75c17f188)](https://m8ven.ai/mcp/godfreyprince-openui-for-powerpoint-7xt8cd?s=readme)
+
 <p>
   <a href="#-real-native-powerpoint-output"><strong>Real Output Gallery</strong></a> ·
   <a href="#-the-anti-ai-slop-manifesto"><strong>Anti-Slop Manifesto</strong></a> ·
